@@ -1,0 +1,237 @@
+/* WordYeah Captcha Admin Console (Clean 4.0 Light Surface) */
+.wy-admin-wrap {
+    max-width: 980px;
+    margin: 20px 20px 20px 0;
+    color: #0f172a;
+}
+
+.wy-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.wy-header h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.wy-subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: #475569;
+}
+
+.wy-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    font-size: 12px;
+    font-weight: 500;
+    color: #334155;
+}
+
+.wy-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 10px;
+}
+
+.wy-tab {
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    color: #475569;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.wy-tab:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.wy-tab.is-active {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.wy-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 16px;
+}
+
+.wy-card h2 {
+    margin: 0 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 15px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.wy-card h2:not(:first-child) {
+    margin-top: 24px;
+}
+
+.wy-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.wy-card-head h2 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.wy-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+}
+
+.wy-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wy-field-narrow {
+    max-width: 320px;
+    margin-top: 12px;
+}
+
+.wy-field label {
+    font-size: 13px;
+    font-weight: 500;
+    color: #334155;
+}
+
+.wy-field input[type="text"],
+.wy-field input[type="password"],
+.wy-field input[type="number"],
+.wy-field select {
+    width: 100%;
+    max-width: 100%;
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    font-size: 13px;
+    color: #0f172a;
+}
+
+.wy-inline-check {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 400;
+    color: #64748b;
+}
+
+.wy-check-row-input {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: #1e293b;
+}
+
+.wy-actions {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.wy-hint {
+    margin: 6px 0 12px;
+    font-size: 13px;
+    color: #64748b;
+}
+
+.wy-check-output {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wy-check-row {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+    font-size: 13px;
+}
+
+.wy-check-row.is-ok {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #166534;
+}
+
+.wy-check-row.is-err {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+.wy-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.wy-stat-card {
+    padding: 14px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.wy-stat-label {
+    display: block;
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 6px;
+}
+
+.wy-stat-value {
+    font-size: 24px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.wy-empty {
+    margin: 8px 0 0;
+    padding: 14px 16px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    font-size: 13px;
+    color: #475569;
+}
+
+.wy-stat-table {
+    margin-top: 8px;
+}

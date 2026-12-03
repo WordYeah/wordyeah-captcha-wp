@@ -1,0 +1,58 @@
+=== WordYeah Captcha ===
+Contributors: wordyeah
+Tags: captcha, anti-spam, proof-of-work, turnstile, woocommerce
+Requires at least: 6.0
+Tested up to: 6.7
+Requires PHP: 7.4
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Open-source, self-hosted, privacy-first Proof-of-Work CAPTCHA for WordPress with optional Cloudflare Turnstile dual fallback.
+
+== Description ==
+
+WordYeah Captcha adds lightweight, privacy-first human verification to WordPress without tracking cookies or third-party data harvesting.
+
+Key features:
+
+* **Three Operating Modes**:
+  * **WordYeah (Default)**: Self-hosted or cloud WordYeah Proof-of-Work challenge.
+  * **Dual Mode**: Cloudflare Turnstile primary with automatic 3.5-second client fallback to WordYeah when Turnstile is unreachable or slow.
+  * **Turnstile Mode**: Pure Cloudflare Turnstile verification.
+* **Seven Native Integrations** (each independently toggleable):
+  * WordPress Login
+  * WordPress Registration
+  * WordPress Lost Password
+  * WordPress Comments (skips admins optionally; degrades safely to pending moderation on upstream timeout so visitor comment text is preserved)
+  * WooCommerce Login, Registration, and Checkout
+  * Contact Form 7 (`[wordyeah_captcha]` tag and automatic form injection)
+  * WPForms
+* **L1 Silent Guard**: Accessible off-screen honeypot field and HMAC-signed form render timestamp check (blocks sub-800ms automated submissions before backend verification).
+* **Customizable Appearance**: Custom brand label (or empty string for white-label), `--wy-accent` color override, `--wy-radius` corner radius override, and CSP `nonce` filter support.
+* **Diagnostics and Real 7-Day Stats**: One-click AJAX endpoint health check and real 7-day rolling counters stored in `wp_options`.
+
+== Installation ==
+
+1. Upload the `wordyeah-captcha` folder to `/wp-content/plugins/` or install the release ZIP from Plugins > Add New.
+2. Activate the plugin through the Plugins menu in WordPress.
+3. Navigate to Settings > WordYeah Captcha to configure your operating mode, keys, and protected forms.
+
+== Frequently Asked Questions ==
+
+= Does WordYeah Captcha require Composer or external PHP libraries? =
+
+No. The plugin has zero runtime Composer dependencies and uses standard WordPress HTTP and option APIs.
+
+= Can I configure keys via wp-config.php? =
+
+Yes. You may define `WORDYEAH_CAPTCHA_MODE`, `WORDYEAH_CAPTCHA_SITEKEY`, `WORDYEAH_CAPTCHA_SECRET`, `WORDYEAH_CAPTCHA_VERIFY_URL`, `WORDYEAH_CAPTCHA_WIDGET_URL`, `WORDYEAH_CAPTCHA_ISSUE_URL`, `WORDYEAH_TURNSTILE_SITEKEY`, and `WORDYEAH_TURNSTILE_SECRET`.
+
+= How do I pass a Content-Security-Policy nonce to inline scripts? =
+
+Use the `wordyeah_captcha_script_nonce` filter to return the active request nonce string.
+
+== Changelog ==
+
+= 0.1.0 =
+* Initial open-source release with WordYeah, Dual, and Turnstile modes, seven native integrations, L1 silent guard, 4-tab admin console, AJAX health check, and 7-day real statistics.
