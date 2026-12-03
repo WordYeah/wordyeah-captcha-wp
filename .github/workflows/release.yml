@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Lint and test plugin
+        run: |
+          find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+          php tests/run-tests.php
+
+      - name: Build release ZIP
+        run: |
+          bash scripts/build-zip.sh
+          TAG="${GITHUB_REF_NAME}"
+          cp dist/wordyeah-captcha.zip "dist/wordyeah-captcha-${TAG}.zip"
+          (cd dist && sha256sum "wordyeah-captcha-${TAG}.zip" > SHA256SUMS.txt)
+          ls -lh dist
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/wordyeah-captcha-*.zip
+            dist/SHA256SUMS.txt

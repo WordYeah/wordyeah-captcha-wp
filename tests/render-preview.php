@@ -120,7 +120,7 @@ $GLOBALS['wy_preview_options'][Options::OPTION_KEY] = array_merge(
     [
         'mode'                => Options::MODE_WORDYEAH,
         'wordyeah_sitekey'    => 'wy_site_wenpai_demo',
-        'wordyeah_verify_url' => 'https://captcha.wordyeah.org/v1/siteverify',
+        'wordyeah_verify_url' => 'https://captcha.wuyan.org/v1/siteverify',
     ]
 );
 
