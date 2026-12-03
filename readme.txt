@@ -4,7 +4,7 @@ Tags: captcha, anti-spam, proof-of-work, turnstile, woocommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,6 +13,11 @@ Open-source, self-hosted, privacy-first Proof-of-Work CAPTCHA for WordPress with
 == Description ==
 
 WordYeah Captcha adds lightweight, privacy-first human verification to WordPress without tracking cookies or third-party data harvesting.
+
+Source Code & Mirror:
+
+* Canonical original source is hosted on FeiCode: https://feicode.com/wordyeah/wordyeah-captcha-wp
+* Official read-only sync mirror on GitHub (`WordYeah` organization): https://github.com/WordYeah/wordyeah-captcha-wp
 
 Key features:
 
