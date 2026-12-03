@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  php-tests-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Lint all PHP files
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Run standalone unit tests
+        run: php tests/run-tests.php
+
+      - name: Build release ZIP
+        run: |
+          bash scripts/build-zip.sh
+          unzip -l dist/wordyeah-captcha.zip
