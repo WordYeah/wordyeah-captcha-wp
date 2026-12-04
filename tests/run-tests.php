@@ -262,6 +262,17 @@ assertTrue($badSig['passed'] === false && $badSig['reason'] === 'timing_invalid'
 $goodL1 = $l1->evaluate(validL1Post($l1, 'test', 1500));
 assertTrue($goodL1['passed'] === true && $goodL1['reason'] === 'ok', 'Valid L1 payload passes');
 
+$cachedL1 = $l1->evaluate(validL1Post($l1, 'test', 90000000));
+assertTrue($cachedL1['passed'] === true && $cachedL1['reason'] === 'ok_cached_page', 'Stale >24h valid-HMAC cached page degrades to L2 instead of false block');
+
+$defaults = Options::defaults();
+assertTrue(
+    strpos((string) $defaults['wordyeah_widget_url'], 'https://captcha.wenpai.net/v1/public/widget.js') === 0
+    && strpos((string) $defaults['wordyeah_issue_url'], 'https://captcha.wenpai.net/v1/public/challenge/issue') === 0
+    && strpos((string) $defaults['wordyeah_verify_url'], 'https://captcha.wenpai.net/v1/public/challenge/verify') === 0,
+    'Default WordYeah endpoints point to live ICP-filed captcha.wenpai.net node'
+);
+
 // ---------------------------------------------------------------------------
 // 4. WidgetRenderer (Dual fallback, data-brand="", CSS vars, CSP nonce, zero secret leak)
 // ---------------------------------------------------------------------------

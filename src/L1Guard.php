@@ -113,11 +113,21 @@ final class L1Guard
             $elapsedMs = $currentMs - $tsInt;
             $minMs     = max(200, (int) ($settings['l1_min_submit_ms'] ?? 800));
 
-            if ($elapsedMs < $minMs || $elapsedMs > self::MAX_AGE_MS) {
+            if ($elapsedMs < $minMs) {
                 $this->options->recordStat('timing_blocked');
                 return [
                     'passed' => false,
                     'reason' => 'timing_too_fast',
+                ];
+            }
+
+            // Full-page caches (WP Rocket / Nginx fastcgi_cache / CDN) may legitimately serve
+            // a valid HMAC-signed form older than 24h; degrade to L2 PoW verification instead
+            // of falsely blocking real users.
+            if ($elapsedMs > self::MAX_AGE_MS) {
+                return [
+                    'passed' => true,
+                    'reason' => 'ok_cached_page',
                 ];
             }
         }

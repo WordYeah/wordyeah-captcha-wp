@@ -16,8 +16,9 @@ final class Options
     public const MODE_DUAL      = 'dual';
     public const MODE_TURNSTILE = 'turnstile';
 
-    public const DEFAULT_WIDGET_URL = '/_challenge/widget.js';
-    public const DEFAULT_ISSUE_URL  = '/_challenge/issue';
+    public const DEFAULT_WIDGET_URL = 'https://captcha.wenpai.net/v1/public/widget.js';
+    public const DEFAULT_ISSUE_URL  = 'https://captcha.wenpai.net/v1/public/challenge/issue';
+    public const DEFAULT_VERIFY_URL = 'https://captcha.wenpai.net/v1/public/challenge/verify';
 
     /**
      * @return array<string, mixed>
@@ -30,7 +31,7 @@ final class Options
             'wordyeah_secret'       => '',
             'wordyeah_widget_url'   => self::DEFAULT_WIDGET_URL,
             'wordyeah_issue_url'    => self::DEFAULT_ISSUE_URL,
-            'wordyeah_verify_url'   => '',
+            'wordyeah_verify_url'   => self::DEFAULT_VERIFY_URL,
             'turnstile_sitekey'     => '',
             'turnstile_secret'      => '',
             'dual_timeout_ms'       => 3500,
@@ -171,7 +172,8 @@ final class Options
         }
 
         if (array_key_exists('wordyeah_verify_url', $input)) {
-            $clean['wordyeah_verify_url'] = self::cleanEndpoint((string) $input['wordyeah_verify_url'], false);
+            $url = self::cleanEndpoint((string) $input['wordyeah_verify_url'], false);
+            $clean['wordyeah_verify_url'] = $url !== '' ? $url : self::DEFAULT_VERIFY_URL;
         }
 
         if (array_key_exists('dual_timeout_ms', $input)) {
