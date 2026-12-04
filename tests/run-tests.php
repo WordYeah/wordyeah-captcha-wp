@@ -56,7 +56,8 @@ function get_option(string $k, $default = false) { return array_key_exists($k, $
 function update_option(string $k, $v, $autoload = null): bool { $GLOBALS['wy_test_options'][$k] = $v; return true; }
 function delete_option(string $k): bool { unset($GLOBALS['wy_test_options'][$k]); return true; }
 function get_transient(string $k) { return array_key_exists($k, $GLOBALS['wy_test_transients']) ? $GLOBALS['wy_test_transients'][$k] : false; }
-function set_transient(string $k, $v, int $ttl = 0): bool { $GLOBALS['wy_test_transients'][$k] = $v; return true; }
+function set_transient(string $k, $v, int $ttl = 0): bool { $GLOBALS['wy_test_transients'][$k] = $v; $GLOBALS['wy_test_transient_ttls'][$k] = $ttl; return true; }
+function delete_transient(string $k): bool { unset($GLOBALS['wy_test_transients'][$k], $GLOBALS['wy_test_transient_ttls'][$k]); return true; }
 function wp_salt(string $scheme = 'auth'): string { return 'unit-test-salt-' . $scheme; }
 function wp_json_encode($data) { return json_encode($data); }
 function esc_attr(string $v): string { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }
@@ -337,11 +338,13 @@ assertTrue($GLOBALS['wy_test_die'] === null, 'Comments skip logged-in manage_opt
 $GLOBALS['wy_test_admin'] = false;
 
 // WooCommerce
+$GLOBALS['wy_test_transients'] = [];
 $wc = new WooCommerce($opts, $verifier, $l1, $renderer);
 $wcCheckoutFail = $wc->verifyCheckout(array_merge(validL1Post($l1), ['wordyeah_token' => 'wc-to']), '198.51.100.6');
 assertTrue($wcCheckoutFail === false && !empty($GLOBALS['wy_test_wc_notices']), 'WooCommerce checkout fail-closed adds error notice');
 
 // ContactForm7
+$GLOBALS['wy_test_transients'] = [];
 $cf7 = new ContactForm7($opts, $verifier, $l1, $renderer);
 $injected = $cf7->injectIntoForm('<p><input type="submit" value="Send" /></p>');
 assertTrue(strpos($injected, 'wy-captcha-root') !== false, 'CF7 auto-injects widget before submit');
@@ -353,9 +356,144 @@ $cf7->validateSubmission($cf7Mock, [], array_merge(validL1Post($l1), ['wordyeah_
 assertTrue($cf7Mock->invalidated === true, 'CF7 validation invalidates failed submission');
 
 // WPForms
+$GLOBALS['wy_test_transients'] = [];
 $wpf = new WPForms($opts, $verifier, $l1, $renderer);
 $wpfRes = $wpf->validateSubmission([], [], ['id' => 42], array_merge(validL1Post($l1), ['wordyeah_token' => 'wpf-to']), '198.51.100.8');
 assertTrue($wpfRes === false && !empty($GLOBALS['wy_test_wpforms']->process->errors[42]['header']), 'WPForms validation attaches header error on fail');
+
+// ---------------------------------------------------------------------------
+// 6. v0.2.0 Dual-Node Failover Widget, Server Failover, Circuit Breaker, Size
+// ---------------------------------------------------------------------------
+echo "6. v0.2.0 Dual-Node Failover, Circuit Breaker & Widget Asset\n";
+
+// 6a. data-fallback-endpoint + data-timeout-ms="3500" rendering
+resetEnv([
+    'mode'             => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey' => 'wy_pub_v02',
+]);
+$htmlDefault = $renderer->render('v02-default');
+assertTrue(
+    strpos($htmlDefault, 'data-fallback-endpoint="https://captcha.wuyan.org/v1/public/challenge/issue"') !== false
+    && strpos($htmlDefault, 'data-timeout-ms="3500"') !== false,
+    'Default wenpai.net widget renders wuyan.org data-fallback-endpoint and data-timeout-ms=3500'
+);
+
+resetEnv([
+    'mode'               => Options::MODE_WORDYEAH,
+    'wordyeah_issue_url' => 'https://captcha.wuyan.org/v1/public/challenge/issue',
+    'wordyeah_sitekey'   => 'wy_pub_v02',
+]);
+$htmlWuyan = $renderer->render('v02-wuyan');
+assertTrue(
+    strpos($htmlWuyan, 'data-fallback-endpoint="https://captcha.wenpai.net/v1/public/challenge/issue"') !== false,
+    'wuyan.org widget auto-pairs wenpai.net data-fallback-endpoint'
+);
+
+resetEnv([
+    'mode'              => Options::MODE_WORDYEAH,
+    'fallback_endpoint' => 'https://backup.example.org/v1/public/challenge/issue',
+    'wordyeah_sitekey'  => 'wy_pub_v02',
+]);
+$htmlCustomFb = $renderer->render('v02-custom');
+assertTrue(
+    strpos($htmlCustomFb, 'data-fallback-endpoint="https://backup.example.org/v1/public/challenge/issue"') !== false,
+    'Custom fallback_endpoint overrides auto-paired fallback in rendered widget'
+);
+
+$sanitizedFb = $opts->sanitize(['fallback_endpoint' => 'https://custom-fb.example/v1/issue'], Options::defaults());
+assertTrue(
+    $sanitizedFb['fallback_endpoint'] === 'https://custom-fb.example/v1/issue',
+    'Options sanitize preserves valid custom fallback_endpoint'
+);
+
+// 6b. Server-side 3s timeout + dual-node verify failover (transport error & 5xx)
+resetEnv([
+    'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_secret'     => 'wy_secret_v02',
+    'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
+]);
+$calledUrls = [];
+$observedTimeouts = [];
+$GLOBALS['wy_test_http'] = static function (string $m, string $url, array $args) use (&$calledUrls, &$observedTimeouts) {
+    $calledUrls[] = $url;
+    $observedTimeouts[] = (int) ($args['timeout'] ?? 0);
+    if ($url === 'https://captcha.wenpai.net/v1/siteverify') {
+        return new WP_Error('http_request_failed', 'cURL timeout');
+    }
+    return ['code' => 200, 'body' => json_encode(['success' => true])];
+};
+$resFailover1 = $verifier->verifyRequest(['wordyeah_token' => 'tok-fo-1'], '198.51.100.20', false);
+assertTrue(
+    $resFailover1['allowed'] === true
+    && $resFailover1['result'] === Verifier::RESULT_PASS
+    && $calledUrls === ['https://captcha.wenpai.net/v1/siteverify', 'https://captcha.wuyan.org/v1/siteverify']
+    && $observedTimeouts === [3, 3],
+    'Server verifier enforces 3s timeout and retries ONCE against wuyan.org/v1/siteverify on transport error'
+);
+
+resetEnv([
+    'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_secret'     => 'wy_secret_v02',
+    'wordyeah_verify_url' => 'https://captcha.wuyan.org/v1/siteverify',
+]);
+$calledUrls5xx = [];
+$GLOBALS['wy_test_http'] = static function (string $m, string $url) use (&$calledUrls5xx) {
+    $calledUrls5xx[] = $url;
+    if ($url === 'https://captcha.wuyan.org/v1/siteverify') {
+        return ['code' => 502, 'body' => 'Bad Gateway'];
+    }
+    return ['code' => 200, 'body' => json_encode(['success' => true])];
+};
+$resFailover5xx = $verifier->verifyRequest(['wordyeah_token' => 'tok-fo-2'], '198.51.100.21', false);
+assertTrue(
+    $resFailover5xx['allowed'] === true
+    && $calledUrls5xx === ['https://captcha.wuyan.org/v1/siteverify', 'https://captcha.wenpai.net/v1/siteverify'],
+    'Server verifier retries ONCE against wenpai.net/v1/siteverify on 5xx error'
+);
+
+// 6c. Transient circuit breaker: 3 consecutive failures -> 60s open circuit -> Fail-Open L1
+resetEnv([
+    'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_secret'     => 'wy_secret_v02',
+    'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
+]);
+$httpCallCount = 0;
+$GLOBALS['wy_test_http'] = static function () use (&$httpCallCount) {
+    $httpCallCount++;
+    return ['code' => 503, 'body' => 'Service Unavailable'];
+};
+$cb1 = $verifier->verifyRequest(['wordyeah_token' => 'cb-1'], '198.51.100.30', false);
+$cb2 = $verifier->verifyRequest(['wordyeah_token' => 'cb-2'], '198.51.100.30', false);
+$cb3 = $verifier->verifyRequest(['wordyeah_token' => 'cb-3'], '198.51.100.30', false);
+$callsBeforeOpen = $httpCallCount;
+assertTrue(
+    $cb1['allowed'] === false
+    && $cb2['allowed'] === false
+    && $cb3['allowed'] === false
+    && $verifier->isCircuitOpen() === true
+    && ($GLOBALS['wy_test_transient_ttls']['wy_cb_open'] ?? 0) === 60,
+    '3 consecutive upstream failures open circuit breaker with 60s TTL'
+);
+
+$cb4 = $verifier->verifyRequest(['wordyeah_token' => 'cb-4'], '198.51.100.30', false);
+assertTrue(
+    $cb4['allowed'] === true
+    && $cb4['degraded'] === true
+    && $cb4['result'] === Verifier::RESULT_CIRCUIT_OPEN
+    && $httpCallCount === $callsBeforeOpen,
+    'Open circuit breaker skips upstream HTTP and gracefully degrades to Fail-Open L1'
+);
+
+// 6d. Bundled widget size <= 8.5 KB (8,704 B)
+$widgetPath = dirname(__DIR__) . '/assets/js/wordyeah-challenge.js';
+$widgetSize = is_readable($widgetPath) ? (int) filesize($widgetPath) : 0;
+$widgetCode = is_readable($widgetPath) ? (string) file_get_contents($widgetPath) : '';
+assertTrue(
+    $widgetSize > 0 && $widgetSize <= 8704
+    && strpos($widgetCode, 'captcha.wenpai.net') !== false
+    && strpos($widgetCode, 'captcha.wuyan.org') !== false,
+    "Bundled widget assets/js/wordyeah-challenge.js ({$widgetSize} B) <= 8.5 KB with dual-node failover"
+);
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

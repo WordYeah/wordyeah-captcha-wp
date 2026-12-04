@@ -62,18 +62,29 @@ final class WidgetRenderer
      */
     private function renderWordYeahMarkup(array $settings, string $domId, bool $hidden, string $nonceAttr): string
     {
-        $widgetUrl   = (string) ($settings['wordyeah_widget_url'] ?? Options::DEFAULT_WIDGET_URL);
-        $issueUrl    = (string) ($settings['wordyeah_issue_url'] ?? Options::DEFAULT_ISSUE_URL);
-        $sitekey     = (string) ($settings['wordyeah_sitekey'] ?? '');
-        $brandLabel  = (string) ($settings['brand_label'] ?? '');
-        $fallbackUrl = !empty($settings['local_fallback_js']) ? $this->localFallbackUrl() : '';
+        $widgetUrl        = (string) ($settings['wordyeah_widget_url'] ?? Options::DEFAULT_WIDGET_URL);
+        $issueUrl         = (string) ($settings['wordyeah_issue_url'] ?? Options::DEFAULT_ISSUE_URL);
+        $fallbackEndpoint = Options::resolveFallbackEndpoint($issueUrl, (string) ($settings['fallback_endpoint'] ?? ''));
+        $timeoutMs        = max(1000, (int) ($settings['dual_timeout_ms'] ?? 3500));
+        $sitekey          = (string) ($settings['wordyeah_sitekey'] ?? '');
+        $brandLabel       = (string) ($settings['brand_label'] ?? '');
+        $fallbackUrl      = !empty($settings['local_fallback_js']) ? $this->localFallbackUrl() : '';
 
         $slotStyle = $hidden ? ' style="display:none;"' : '';
+        $fallbackAttr = $fallbackEndpoint !== ''
+            ? ' data-fallback-endpoint="' . self::escAttr($fallbackEndpoint) . '"'
+            : '';
+
         $html      = '<div class="wy-wordyeah-slot" data-wy-slot="wordyeah"' . $slotStyle . '>'
             . '<div class="wordyeah-widget"'
+            . ' data-wordyeah-challenge="1"'
+            . ' data-endpoint="' . self::escAttr($issueUrl) . '"'
             . ' data-challengeurl="' . self::escAttr($issueUrl) . '"'
+            . $fallbackAttr
+            . ' data-timeout-ms="' . self::escAttr((string) $timeoutMs) . '"'
             . ' data-sitekey="' . self::escAttr($sitekey) . '"'
             . ' data-brand="' . self::escAttr($brandLabel) . '"'
+            . ' data-input-name="wordyeah_token"'
             . ' data-field="wordyeah_token">'
             . '</div>'
             . '</div>';
@@ -157,7 +168,7 @@ final class WidgetRenderer
             . 'var tsEl=document.getElementById(c.tsSlotId);'
             . 'var wyEl=root.querySelector("[data-wy-slot=wordyeah]");'
             . 'var done=false;'
-            . 'function loadWy(u,fb){if(!u)return;if(document.querySelector("script[data-wy-src=\""+u+"\"]")){if(window.WordYeahCaptcha&&window.WordYeahCaptcha.mountAll){window.WordYeahCaptcha.mountAll(root);}return;}'
+            . 'function loadWy(u,fb){if(!u)return;if(document.querySelector("script[data-wy-src=\""+u+"\"]")){if(window.WordYeahCaptcha&&window.WordYeahCaptcha.mountAll){window.WordYeahCaptcha.mountAll(root);}else if(window.wordyeahChallenge&&window.wordyeahChallenge.render){var w=root.querySelector(".wordyeah-widget");if(w&&!w._wy){w._wy=1;window.wordyeahChallenge.render(w);}}return;}'
             . 'var s=document.createElement("script");s.async=true;s.defer=true;s.src=u;s.setAttribute("data-wy-src",u);'
             . 'if(fb){s.onerror=function(){loadWy(fb,"");};}document.head.appendChild(s);}'
             . 'function activateFallback(){if(done)return;done=true;if(tsEl){tsEl.style.display="none";}if(wyEl){wyEl.style.display="block";}loadWy(c.wyWidgetUrl,c.wyFallback);}'

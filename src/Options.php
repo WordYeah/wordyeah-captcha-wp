@@ -16,9 +16,13 @@ final class Options
     public const MODE_DUAL      = 'dual';
     public const MODE_TURNSTILE = 'turnstile';
 
-    public const DEFAULT_WIDGET_URL = 'https://captcha.wenpai.net/v1/public/widget.js';
-    public const DEFAULT_ISSUE_URL  = 'https://captcha.wenpai.net/v1/public/challenge/issue';
-    public const DEFAULT_VERIFY_URL = 'https://captcha.wenpai.net/v1/public/challenge/verify';
+    public const PRIMARY_ORIGIN  = 'https://captcha.wenpai.net';
+    public const FALLBACK_ORIGIN = 'https://captcha.wuyan.org';
+
+    public const DEFAULT_WIDGET_URL        = 'https://captcha.wenpai.net/v1/public/widget.js';
+    public const DEFAULT_ISSUE_URL         = 'https://captcha.wenpai.net/v1/public/challenge/issue';
+    public const DEFAULT_FALLBACK_ENDPOINT = 'https://captcha.wuyan.org/v1/public/challenge/issue';
+    public const DEFAULT_VERIFY_URL        = 'https://captcha.wenpai.net/v1/public/challenge/verify';
 
     /**
      * @return array<string, mixed>
@@ -31,6 +35,7 @@ final class Options
             'wordyeah_secret'       => '',
             'wordyeah_widget_url'   => self::DEFAULT_WIDGET_URL,
             'wordyeah_issue_url'    => self::DEFAULT_ISSUE_URL,
+            'fallback_endpoint'     => '',
             'wordyeah_verify_url'   => self::DEFAULT_VERIFY_URL,
             'turnstile_sitekey'     => '',
             'turnstile_secret'      => '',
@@ -85,6 +90,7 @@ final class Options
             'wordyeah_secret'     => 'WORDYEAH_CAPTCHA_SECRET',
             'wordyeah_widget_url' => 'WORDYEAH_CAPTCHA_WIDGET_URL',
             'wordyeah_issue_url'  => 'WORDYEAH_CAPTCHA_ISSUE_URL',
+            'fallback_endpoint'   => 'WORDYEAH_CAPTCHA_FALLBACK_ENDPOINT',
             'wordyeah_verify_url' => 'WORDYEAH_CAPTCHA_VERIFY_URL',
             'turnstile_sitekey'   => 'WORDYEAH_TURNSTILE_SITEKEY',
             'turnstile_secret'    => 'WORDYEAH_TURNSTILE_SECRET',
@@ -102,6 +108,27 @@ final class Options
         $merged['mode'] = self::normalizeMode((string) $merged['mode']);
 
         return $merged;
+    }
+
+    /**
+     * Resolve effective fallback challenge issue endpoint for dual-node failover.
+     */
+    public static function resolveFallbackEndpoint(string $issueUrl, string $customFallback = ''): string
+    {
+        $custom = trim($customFallback);
+        if ($custom !== '') {
+            return $custom;
+        }
+
+        $primary = trim($issueUrl);
+        if (strpos($primary, self::PRIMARY_ORIGIN) === 0) {
+            return self::FALLBACK_ORIGIN . '/v1/public/challenge/issue';
+        }
+        if (strpos($primary, self::FALLBACK_ORIGIN) === 0) {
+            return self::PRIMARY_ORIGIN . '/v1/public/challenge/issue';
+        }
+
+        return '';
     }
 
     /**
@@ -169,6 +196,10 @@ final class Options
         if (array_key_exists('wordyeah_issue_url', $input)) {
             $url = self::cleanEndpoint((string) $input['wordyeah_issue_url'], true);
             $clean['wordyeah_issue_url'] = $url !== '' ? $url : self::DEFAULT_ISSUE_URL;
+        }
+
+        if (array_key_exists('fallback_endpoint', $input)) {
+            $clean['fallback_endpoint'] = self::cleanEndpoint((string) $input['fallback_endpoint'], true);
         }
 
         if (array_key_exists('wordyeah_verify_url', $input)) {

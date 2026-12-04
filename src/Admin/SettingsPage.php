@@ -123,7 +123,7 @@ final class SettingsPage
 
         $settings = $this->options->all();
         $baseUrl  = admin_url('options-general.php?page=' . self::MENU_SLUG);
-        $version  = defined('WORDYEAH_CAPTCHA_VERSION') ? WORDYEAH_CAPTCHA_VERSION : '0.1.0';
+        $version  = defined('WORDYEAH_CAPTCHA_VERSION') ? WORDYEAH_CAPTCHA_VERSION : '0.2.0';
 
         echo '<div class="wrap wy-admin-wrap">';
         echo '<header class="wy-header">'
@@ -224,6 +224,7 @@ final class SettingsPage
         echo '</div>';
         $this->textField('wordyeah_widget_url', 'Widget 脚本地址', (string) $s['wordyeah_widget_url'], '/_challenge/widget.js');
         $this->textField('wordyeah_issue_url', '挑战签发地址', (string) $s['wordyeah_issue_url'], '/_challenge/issue');
+        $this->textField('fallback_endpoint', '备援签发地址（可选）', (string) ($s['fallback_endpoint'] ?? ''), Options::resolveFallbackEndpoint((string) $s['wordyeah_issue_url']));
         $this->textField('wordyeah_verify_url', '服务端校验地址', (string) $s['wordyeah_verify_url'], 'https://captcha.wuyan.org/v1/siteverify', true);
         echo '</div>';
         echo '</section>';

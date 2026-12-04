@@ -4,7 +4,7 @@ Tags: captcha, anti-spam, proof-of-work, turnstile, woocommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.1.2
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,13 +51,18 @@ No. The plugin has zero runtime Composer dependencies and uses standard WordPres
 
 = Can I configure keys via wp-config.php? =
 
-Yes. You may define `WORDYEAH_CAPTCHA_MODE`, `WORDYEAH_CAPTCHA_SITEKEY`, `WORDYEAH_CAPTCHA_SECRET`, `WORDYEAH_CAPTCHA_VERIFY_URL`, `WORDYEAH_CAPTCHA_WIDGET_URL`, `WORDYEAH_CAPTCHA_ISSUE_URL`, `WORDYEAH_TURNSTILE_SITEKEY`, and `WORDYEAH_TURNSTILE_SECRET`.
+Yes. You may define `WORDYEAH_CAPTCHA_MODE`, `WORDYEAH_CAPTCHA_SITEKEY`, `WORDYEAH_CAPTCHA_SECRET`, `WORDYEAH_CAPTCHA_VERIFY_URL`, `WORDYEAH_CAPTCHA_WIDGET_URL`, `WORDYEAH_CAPTCHA_ISSUE_URL`, `WORDYEAH_CAPTCHA_FALLBACK_ENDPOINT`, `WORDYEAH_TURNSTILE_SITEKEY`, and `WORDYEAH_TURNSTILE_SECRET`.
 
 = How do I pass a Content-Security-Policy nonce to inline scripts? =
 
 Use the `wordyeah_captcha_script_nonce` filter to return the active request nonce string.
 
 == Changelog ==
+
+= 0.2.0 =
+* Upgraded bundled widget (`assets/js/wordyeah-challenge.js`, 8.05 KB raw) with dual-node failover, inline Blob Web Worker PoW solver, WCAG 2.1 AA accessibility, and Fail-Open L1 degradation.
+* Added `fallback_endpoint` option (auto-pairing `captcha.wenpai.net` and `captcha.wuyan.org`, customizable in settings or `WORDYEAH_CAPTCHA_FALLBACK_ENDPOINT`) and `data-fallback-endpoint` + `data-timeout-ms="3500"` widget attributes.
+* Added server-side single retry failover (`captcha.wenpai.net/v1/siteverify` <-> `captcha.wuyan.org/v1/siteverify`) with strict 3-second HTTP timeout and lightweight transient circuit breaker (3 consecutive upstream failures open a 60-second circuit for graceful Fail-Open L1).
 
 = 0.1.0 =
 * Initial open-source release with WordYeah, Dual, and Turnstile modes, seven native integrations, L1 silent guard, 4-tab admin console, AJAX health check, and 7-day real statistics.
