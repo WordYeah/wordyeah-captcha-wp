@@ -15,6 +15,8 @@ use WordYeah\Captcha\WidgetRenderer;
  */
 final class ContactForm7
 {
+    public const ACTION_SUBMIT = 'cf7_submit';
+
     /** @var Options */
     private $options;
 
@@ -64,7 +66,7 @@ final class ContactForm7
      */
     public function renderFormTag($tag = null): string
     {
-        return $this->renderer->render('cf7');
+        return $this->renderer->render(self::ACTION_SUBMIT, self::ACTION_SUBMIT);
     }
 
     /**
@@ -76,7 +78,7 @@ final class ContactForm7
             return $elements;
         }
 
-        $widget = $this->renderer->render('cf7');
+        $widget = $this->renderer->render(self::ACTION_SUBMIT, self::ACTION_SUBMIT);
         if (preg_match('/<input[^>]+type=["\']submit["\'][^>]*>/i', $elements) === 1) {
             return (string) preg_replace('/(<input[^>]+type=["\']submit["\'][^>]*>)/i', $widget . '$1', $elements, 1);
         }
@@ -94,22 +96,29 @@ final class ContactForm7
      */
     public function validateSubmission($result, array $tags = [], ?array $postData = null, ?string $remoteIp = null)
     {
-        $post = $postData !== null ? $postData : $_POST;
+        $post    = $postData !== null ? $postData : $_POST;
+        $context = ['action' => self::ACTION_SUBMIT];
+        $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
-        $l1 = $this->l1Guard->evaluate($post);
-        if (!$l1['passed']) {
+        if (!$gate['passed']) {
             if (is_object($result) && method_exists($result, 'invalidate')) {
                 $result->invalidate('', '人机校验未通过，请刷新页面后重试。');
             }
             return $result;
         }
 
+        if ($gate['force_live_verify']) {
+            $context['bypass_circuit_open'] = true;
+        }
         $ip      = $remoteIp !== null ? $remoteIp : Verifier::clientIp();
-        $outcome = $this->verifier->verifyRequest($post, $ip, false);
+        $outcome = $this->verifier->verifyRequest($post, $ip, false, $context);
 
         if (!$outcome['allowed']) {
             if (is_object($result) && method_exists($result, 'invalidate')) {
-                $result->invalidate('', '请完成人机验证后再提交表单。');
+                $msg = isset($outcome['error']) && is_wp_error($outcome['error'])
+                    ? $outcome['error']->get_error_message()
+                    : '请完成人机验证后再提交表单。';
+                $result->invalidate('', $msg);
             }
         }
 

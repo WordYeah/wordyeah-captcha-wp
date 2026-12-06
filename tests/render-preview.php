@@ -6,7 +6,7 @@
 
 declare(strict_types=1);
 
-define('WORDYEAH_CAPTCHA_VERSION', '0.2.0');
+define('WORDYEAH_CAPTCHA_VERSION', '0.2.1');
 
 $GLOBALS['wy_preview_options'] = [];
 

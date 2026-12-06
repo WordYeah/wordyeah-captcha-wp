@@ -14,6 +14,8 @@ use WordYeah\Captcha\WidgetRenderer;
  */
 final class WPForms
 {
+    public const ACTION_SUBMIT = 'wpforms_submit';
+
     /** @var Options */
     private $options;
 
@@ -55,7 +57,7 @@ final class WPForms
     {
         $formId = isset($formData['id']) ? (string) $formData['id'] : '0';
         echo '<div class="wpforms-field wy-wpforms-wrap">'
-            . $this->renderer->render('wpforms-' . $formId)
+            . $this->renderer->render('wpforms-' . $formId, self::ACTION_SUBMIT)
             . '</div>';
     }
 
@@ -69,20 +71,30 @@ final class WPForms
      */
     public function validateSubmission(array $fields, array $entry, array $formData, ?array $postData = null, ?string $remoteIp = null): bool
     {
-        $post   = $postData !== null ? $postData : $_POST;
-        $formId = (int) ($formData['id'] ?? 0);
+        $post    = $postData !== null ? $postData : $_POST;
+        $formId  = (int) ($formData['id'] ?? 0);
+        $context = [
+            'action'  => self::ACTION_SUBMIT,
+            'form_id' => $formId,
+        ];
+        $gate = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
-        $l1 = $this->l1Guard->evaluate($post);
-        if (!$l1['passed']) {
+        if (!$gate['passed']) {
             $this->attachError($formId, '人机校验未通过，请刷新页面后重试。');
             return false;
         }
 
+        if ($gate['force_live_verify']) {
+            $context['bypass_circuit_open'] = true;
+        }
         $ip      = $remoteIp !== null ? $remoteIp : Verifier::clientIp();
-        $outcome = $this->verifier->verifyRequest($post, $ip, false);
+        $outcome = $this->verifier->verifyRequest($post, $ip, false, $context);
 
         if (!$outcome['allowed']) {
-            $this->attachError($formId, '请完成人机验证后再提交表单。');
+            $msg = isset($outcome['error']) && is_wp_error($outcome['error'])
+                ? $outcome['error']->get_error_message()
+                : '请完成人机验证后再提交表单。';
+            $this->attachError($formId, $msg);
             return false;
         }
 

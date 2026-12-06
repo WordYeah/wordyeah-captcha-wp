@@ -4,7 +4,7 @@ Tags: captcha, anti-spam, proof-of-work, turnstile, woocommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,6 +58,11 @@ Yes. You may define `WORDYEAH_CAPTCHA_MODE`, `WORDYEAH_CAPTCHA_SITEKEY`, `WORDYE
 Use the `wordyeah_captcha_script_nonce` filter to return the active request nonce string.
 
 == Changelog ==
+
+= 0.2.1 =
+* Added AI Agent authentication header passthrough (`X-WordYeah-Agent-Pass`, RFC 9421 `Signature` + `Signature-Input`, and optional `Signature-Agent`) to `/v1/siteverify` with CRLF and control-byte sanitization, allowing verified agents to authenticate even without a browser captcha token.
+* Added `principal_type`, `agent_id`, and `auth_method` parsing with `wordyeah_captcha_allow_verified_agent` policy filter (returning explicit `WP_Error` on rejection) and `wordyeah_captcha_verified_agent` action hook.
+* Added semantic action binding (`data-action` on rendered widgets and `expected_action` in `/v1/siteverify` payloads) across `CoreAuth` (`wp_login`, `wp_register`, `wp_lostpassword`), `Comments` (`wp_comment`), `WooCommerce` (`woo_login`, `woo_register`, `woo_checkout`), `ContactForm7` (`cf7_submit`), and `WPForms` (`wpforms_submit`).
 
 = 0.2.0 =
 * Upgraded bundled widget (`assets/js/wordyeah-challenge.js`, 8.05 KB raw) with dual-node failover, inline Blob Web Worker PoW solver, WCAG 2.1 AA accessibility, and Fail-Open L1 degradation.

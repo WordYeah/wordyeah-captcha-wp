@@ -6,7 +6,8 @@ namespace WordYeah\Captcha;
 
 /**
  * Renders frontend captcha widget markup, CSS custom properties, L1 fields,
- * and dual-mode 3.5s automatic fallback loader without ever exposing secrets.
+ * semantic data-action binding, and dual-mode 3.5s automatic fallback loader
+ * without ever exposing secrets.
  */
 final class WidgetRenderer
 {
@@ -28,30 +29,35 @@ final class WidgetRenderer
     }
 
     /**
-     * Render full captcha block for a given form context.
+     * Render full captcha block for a given form context and semantic action.
      */
-    public function render(string $context = 'default'): string
+    public function render(string $context = 'default', ?string $action = null): string
     {
         $this->instanceCounter++;
         $settings    = $this->options->all();
         $mode        = (string) ($settings['mode'] ?? Options::MODE_WORDYEAH);
         $safeContext = preg_replace('/[^a-zA-Z0-9_-]/', '', $context) ?: 'default';
-        $domId       = 'wy-captcha-' . $safeContext . '-' . $this->instanceCounter;
+        $rawAction   = $action !== null ? $action : $context;
+        $safeAction  = Verifier::sanitizeAction($rawAction);
+        if ($safeAction === '') {
+            $safeAction = 'default';
+        }
+        $domId = 'wy-captcha-' . $safeContext . '-' . $this->instanceCounter;
 
-        $styleAttr   = $this->buildStyleAttr($settings);
-        $nonceAttr   = $this->buildNonceAttr();
-        $l1Html      = $this->l1Guard->renderFields($safeContext);
+        $styleAttr = $this->buildStyleAttr($settings);
+        $nonceAttr = $this->buildNonceAttr();
+        $l1Html    = $this->l1Guard->renderFields($safeContext);
 
         $innerHtml = '';
         if ($mode === Options::MODE_WORDYEAH) {
-            $innerHtml = $this->renderWordYeahMarkup($settings, $domId, false, $nonceAttr);
+            $innerHtml = $this->renderWordYeahMarkup($settings, $domId, false, $nonceAttr, $safeAction);
         } elseif ($mode === Options::MODE_TURNSTILE) {
-            $innerHtml = $this->renderTurnstileMarkup($settings, $domId, $nonceAttr);
+            $innerHtml = $this->renderTurnstileMarkup($settings, $domId, $nonceAttr, $safeAction);
         } else {
-            $innerHtml = $this->renderDualMarkup($settings, $domId, $nonceAttr);
+            $innerHtml = $this->renderDualMarkup($settings, $domId, $nonceAttr, $safeAction);
         }
 
-        return '<div class="wy-captcha-root" id="' . self::escAttr($domId) . '" data-mode="' . self::escAttr($mode) . '"' . $styleAttr . '>'
+        return '<div class="wy-captcha-root" id="' . self::escAttr($domId) . '" data-mode="' . self::escAttr($mode) . '" data-action="' . self::escAttr($safeAction) . '"' . $styleAttr . '>'
             . $l1Html
             . $innerHtml
             . '</div>';
@@ -60,7 +66,7 @@ final class WidgetRenderer
     /**
      * @param array<string, mixed> $settings
      */
-    private function renderWordYeahMarkup(array $settings, string $domId, bool $hidden, string $nonceAttr): string
+    private function renderWordYeahMarkup(array $settings, string $domId, bool $hidden, string $nonceAttr, string $safeAction = 'default'): string
     {
         $widgetUrl        = (string) ($settings['wordyeah_widget_url'] ?? Options::DEFAULT_WIDGET_URL);
         $issueUrl         = (string) ($settings['wordyeah_issue_url'] ?? Options::DEFAULT_ISSUE_URL);
@@ -70,12 +76,12 @@ final class WidgetRenderer
         $brandLabel       = (string) ($settings['brand_label'] ?? '');
         $fallbackUrl      = !empty($settings['local_fallback_js']) ? $this->localFallbackUrl() : '';
 
-        $slotStyle = $hidden ? ' style="display:none;"' : '';
+        $slotStyle    = $hidden ? ' style="display:none;"' : '';
         $fallbackAttr = $fallbackEndpoint !== ''
             ? ' data-fallback-endpoint="' . self::escAttr($fallbackEndpoint) . '"'
             : '';
 
-        $html      = '<div class="wy-wordyeah-slot" data-wy-slot="wordyeah"' . $slotStyle . '>'
+        $html = '<div class="wy-wordyeah-slot" data-wy-slot="wordyeah"' . $slotStyle . '>'
             . '<div class="wordyeah-widget"'
             . ' data-wordyeah-challenge="1"'
             . ' data-endpoint="' . self::escAttr($issueUrl) . '"'
@@ -83,6 +89,7 @@ final class WidgetRenderer
             . $fallbackAttr
             . ' data-timeout-ms="' . self::escAttr((string) $timeoutMs) . '"'
             . ' data-sitekey="' . self::escAttr($sitekey) . '"'
+            . ' data-action="' . self::escAttr($safeAction) . '"'
             . ' data-brand="' . self::escAttr($brandLabel) . '"'
             . ' data-input-name="wordyeah_token"'
             . ' data-field="wordyeah_token">'
@@ -111,22 +118,25 @@ final class WidgetRenderer
     /**
      * @param array<string, mixed> $settings
      */
-    private function renderTurnstileMarkup(array $settings, string $domId, string $nonceAttr): string
+    private function renderTurnstileMarkup(array $settings, string $domId, string $nonceAttr, string $safeAction = 'default'): string
     {
         $tsSitekey = (string) ($settings['turnstile_sitekey'] ?? '');
         $slotId    = $domId . '-ts';
+        $tsAction  = preg_replace('/[^a-zA-Z0-9_-]/', '_', $safeAction) ?: 'default';
+        $tsAction  = substr($tsAction, 0, 32);
 
         $configJson = self::encodeJson([
             'slotId'    => $slotId,
             'sitekey'   => $tsSitekey,
+            'action'    => $tsAction,
             'scriptUrl' => self::TURNSTILE_SCRIPT_URL,
         ]);
 
-        return '<div class="wy-turnstile-slot" id="' . self::escAttr($slotId) . '" data-sitekey="' . self::escAttr($tsSitekey) . '"></div>'
+        return '<div class="wy-turnstile-slot" id="' . self::escAttr($slotId) . '" data-sitekey="' . self::escAttr($tsSitekey) . '" data-action="' . self::escAttr($safeAction) . '"></div>'
             . '<script' . $nonceAttr . '>'
             . '(function(c){'
             . 'function mount(){var el=document.getElementById(c.slotId);if(!el||!window.turnstile||el.dataset.wyMounted)return;'
-            . 'el.dataset.wyMounted="1";window.turnstile.render(el,{sitekey:c.sitekey});}'
+            . 'el.dataset.wyMounted="1";window.turnstile.render(el,{sitekey:c.sitekey,action:c.action});}'
             . 'if(window.turnstile){mount();return;}'
             . 'var s=document.querySelector("script[data-wy-ts]");'
             . 'if(!s){s=document.createElement("script");s.async=true;s.defer=true;s.src=c.scriptUrl;s.setAttribute("data-wy-ts","1");document.head.appendChild(s);}'
@@ -140,27 +150,30 @@ final class WidgetRenderer
      *
      * @param array<string, mixed> $settings
      */
-    private function renderDualMarkup(array $settings, string $domId, string $nonceAttr): string
+    private function renderDualMarkup(array $settings, string $domId, string $nonceAttr, string $safeAction = 'default'): string
     {
         $tsSitekey   = (string) ($settings['turnstile_sitekey'] ?? '');
         $timeoutMs   = max(1000, (int) ($settings['dual_timeout_ms'] ?? 3500));
         $widgetUrl   = (string) ($settings['wordyeah_widget_url'] ?? Options::DEFAULT_WIDGET_URL);
         $fallbackUrl = !empty($settings['local_fallback_js']) ? $this->localFallbackUrl() : '';
         $tsSlotId    = $domId . '-ts';
+        $tsAction    = preg_replace('/[^a-zA-Z0-9_-]/', '_', $safeAction) ?: 'default';
+        $tsAction    = substr($tsAction, 0, 32);
 
-        $wyHiddenMarkup = $this->renderWordYeahMarkup($settings, $domId, true, $nonceAttr);
+        $wyHiddenMarkup = $this->renderWordYeahMarkup($settings, $domId, true, $nonceAttr, $safeAction);
 
         $configJson = self::encodeJson([
             'rootId'      => $domId,
             'tsSlotId'    => $tsSlotId,
             'tsSitekey'   => $tsSitekey,
+            'tsAction'    => $tsAction,
             'tsScriptUrl' => self::TURNSTILE_SCRIPT_URL,
             'timeoutMs'   => $timeoutMs,
             'wyWidgetUrl' => $widgetUrl,
             'wyFallback'  => $fallbackUrl,
         ]);
 
-        return '<div class="wy-turnstile-slot" id="' . self::escAttr($tsSlotId) . '" data-wy-slot="turnstile" data-sitekey="' . self::escAttr($tsSitekey) . '"></div>'
+        return '<div class="wy-turnstile-slot" id="' . self::escAttr($tsSlotId) . '" data-wy-slot="turnstile" data-sitekey="' . self::escAttr($tsSitekey) . '" data-action="' . self::escAttr($safeAction) . '"></div>'
             . $wyHiddenMarkup
             . '<script' . $nonceAttr . '>'
             . '(function(c){'
@@ -175,7 +188,7 @@ final class WidgetRenderer
             . 'if(!c.tsSitekey){activateFallback();return;}'
             . 'var timer=window.setTimeout(activateFallback,c.timeoutMs);'
             . 'function mountTs(){if(done||!window.turnstile||!tsEl)return;done=true;window.clearTimeout(timer);'
-            . 'try{window.turnstile.render(tsEl,{sitekey:c.tsSitekey,"error-callback":function(){done=false;activateFallback();}});}catch(e){done=false;activateFallback();}}'
+            . 'try{window.turnstile.render(tsEl,{sitekey:c.tsSitekey,action:c.tsAction,"error-callback":function(){done=false;activateFallback();}});}catch(e){done=false;activateFallback();}}'
             . 'if(window.turnstile){mountTs();return;}'
             . 'var s=document.querySelector("script[data-wy-ts]");'
             . 'if(!s){s=document.createElement("script");s.async=true;s.defer=true;s.src=c.tsScriptUrl;s.setAttribute("data-wy-ts","1");s.onerror=activateFallback;document.head.appendChild(s);}'

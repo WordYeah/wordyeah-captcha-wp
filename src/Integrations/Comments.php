@@ -17,6 +17,8 @@ use WordYeah\Captcha\WidgetRenderer;
  */
 final class Comments
 {
+    public const ACTION_COMMENT = 'wp_comment';
+
     /** @var Options */
     private $options;
 
@@ -58,7 +60,7 @@ final class Comments
             return;
         }
 
-        echo $this->renderer->render('wp-comment');
+        echo $this->renderer->render(self::ACTION_COMMENT, self::ACTION_COMMENT);
     }
 
     /**
@@ -85,20 +87,28 @@ final class Comments
             return $commentData;
         }
 
-        $post = $postData !== null ? $postData : $_POST;
+        $post    = $postData !== null ? $postData : $_POST;
+        $context = ['action' => self::ACTION_COMMENT];
+        $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
-        $l1 = $this->l1Guard->evaluate($post);
-        if (!$l1['passed']) {
+        if (!$gate['passed']) {
             $this->rejectComment('人机校验未通过，请返回页面重新提交评论。');
             return $commentData;
         }
 
-        $degradeHold = !empty($this->options->get('comments_degrade_hold', true));
-        $ip          = $remoteIp !== null ? $remoteIp : Verifier::clientIp();
-        $outcome     = $this->verifier->verifyRequest($post, $ip, $degradeHold);
+        $degradeHold = $gate['force_live_verify'] ? false : !empty($this->options->get('comments_degrade_hold', true));
+        if ($gate['force_live_verify']) {
+            $context['bypass_circuit_open'] = true;
+        }
+        $ip      = $remoteIp !== null ? $remoteIp : Verifier::clientIp();
+        $outcome = $this->verifier->verifyRequest($post, $ip, $degradeHold, $context);
 
         if (!$outcome['allowed']) {
-            $this->rejectComment('请完成人机验证后再发表评论。');
+            if (isset($outcome['error']) && is_wp_error($outcome['error'])) {
+                $this->rejectComment($outcome['error']->get_error_message());
+            } else {
+                $this->rejectComment('请完成人机验证后再发表评论。');
+            }
             return $commentData;
         }
 

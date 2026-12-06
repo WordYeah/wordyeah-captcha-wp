@@ -123,7 +123,7 @@ final class SettingsPage
 
         $settings = $this->options->all();
         $baseUrl  = admin_url('options-general.php?page=' . self::MENU_SLUG);
-        $version  = defined('WORDYEAH_CAPTCHA_VERSION') ? WORDYEAH_CAPTCHA_VERSION : '0.2.0';
+        $version  = defined('WORDYEAH_CAPTCHA_VERSION') ? WORDYEAH_CAPTCHA_VERSION : '0.2.1';
 
         echo '<div class="wrap wy-admin-wrap">';
         echo '<header class="wy-header">'

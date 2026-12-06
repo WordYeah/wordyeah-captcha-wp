@@ -15,6 +15,10 @@ use WordYeah\Captcha\WidgetRenderer;
  */
 final class WooCommerce
 {
+    public const ACTION_LOGIN    = 'woo_login';
+    public const ACTION_REGISTER = 'woo_register';
+    public const ACTION_CHECKOUT = 'woo_checkout';
+
     /** @var Options */
     private $options;
 
@@ -57,21 +61,22 @@ final class WooCommerce
 
     public function renderLoginWidget(): void
     {
-        echo $this->renderer->render('wc-login');
+        echo $this->renderer->render(self::ACTION_LOGIN, self::ACTION_LOGIN);
     }
 
     public function renderRegisterWidget(): void
     {
-        echo $this->renderer->render('wc-register');
+        echo $this->renderer->render(self::ACTION_REGISTER, self::ACTION_REGISTER);
     }
 
     public function renderCheckoutWidget(): void
     {
-        echo $this->renderer->render('wc-checkout');
+        echo $this->renderer->render(self::ACTION_CHECKOUT, self::ACTION_CHECKOUT);
     }
 
     /**
-     * @param \WP_Error $validationError
+     * @param \WP_Error                 $validationError
+     * @param array<string, mixed>|null $postData
      * @return \WP_Error
      */
     public function verifyLogin($validationError, string $username = '', string $password = '', ?array $postData = null, ?string $remoteIp = null)
@@ -80,27 +85,36 @@ final class WooCommerce
             return $validationError;
         }
 
-        $post = $postData !== null ? $postData : $_POST;
+        $post    = $postData !== null ? $postData : $_POST;
+        $context = ['action' => self::ACTION_LOGIN];
+        $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
-        $l1 = $this->l1Guard->evaluate($post);
-        if (!$l1['passed']) {
+        if (!$gate['passed']) {
             $validationError->add('wordyeah_wc_l1', '人机校验未通过，请刷新页面后重试。');
             return $validationError;
         }
 
-        $failOpen = !empty($this->options->get('fail_open_login', true));
-        $ip       = $remoteIp !== null ? $remoteIp : Verifier::clientIp();
-        $outcome  = $this->verifier->verifyRequest($post, $ip, $failOpen);
+        $failOpen = $gate['force_live_verify'] ? false : !empty($this->options->get('fail_open_login', true));
+        if ($gate['force_live_verify']) {
+            $context['bypass_circuit_open'] = true;
+        }
+        $ip      = $remoteIp !== null ? $remoteIp : Verifier::clientIp();
+        $outcome = $this->verifier->verifyRequest($post, $ip, $failOpen, $context);
 
         if (!$outcome['allowed']) {
-            $validationError->add('wordyeah_wc_login', '请完成人机验证后再登录。');
+            if (isset($outcome['error']) && is_wp_error($outcome['error'])) {
+                $validationError->add(self::extractErrorCode($outcome['error'], 'wordyeah_captcha_agent_denied'), $outcome['error']->get_error_message());
+            } else {
+                $validationError->add('wordyeah_wc_login', '请完成人机验证后再登录。');
+            }
         }
 
         return $validationError;
     }
 
     /**
-     * @param \WP_Error $validationError
+     * @param \WP_Error                 $validationError
+     * @param array<string, mixed>|null $postData
      * @return \WP_Error
      */
     public function verifyRegistration($validationError, string $username = '', string $password = '', string $email = '', ?array $postData = null, ?string $remoteIp = null)
@@ -109,19 +123,27 @@ final class WooCommerce
             return $validationError;
         }
 
-        $post = $postData !== null ? $postData : $_POST;
+        $post    = $postData !== null ? $postData : $_POST;
+        $context = ['action' => self::ACTION_REGISTER];
+        $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
-        $l1 = $this->l1Guard->evaluate($post);
-        if (!$l1['passed']) {
+        if (!$gate['passed']) {
             $validationError->add('wordyeah_wc_l1', '人机校验未通过，请刷新页面后重试。');
             return $validationError;
         }
 
+        if ($gate['force_live_verify']) {
+            $context['bypass_circuit_open'] = true;
+        }
         $ip      = $remoteIp !== null ? $remoteIp : Verifier::clientIp();
-        $outcome = $this->verifier->verifyRequest($post, $ip, false);
+        $outcome = $this->verifier->verifyRequest($post, $ip, false, $context);
 
         if (!$outcome['allowed']) {
-            $validationError->add('wordyeah_wc_register', '请完成人机验证后再注册账户。');
+            if (isset($outcome['error']) && is_wp_error($outcome['error'])) {
+                $validationError->add(self::extractErrorCode($outcome['error'], 'wordyeah_captcha_agent_denied'), $outcome['error']->get_error_message());
+            } else {
+                $validationError->add('wordyeah_wc_register', '请完成人机验证后再注册账户。');
+            }
         }
 
         return $validationError;
@@ -129,29 +151,60 @@ final class WooCommerce
 
     /**
      * Validate WooCommerce checkout submission (fail-closed).
+     *
+     * @param array<string, mixed>|null $postData
      */
     public function verifyCheckout(?array $postData = null, ?string $remoteIp = null): bool
     {
-        $post = $postData !== null ? $postData : $_POST;
+        $post    = $postData !== null ? $postData : $_POST;
+        $context = ['action' => self::ACTION_CHECKOUT];
+        $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
-        $l1 = $this->l1Guard->evaluate($post);
-        if (!$l1['passed']) {
+        if (!$gate['passed']) {
             if (function_exists('wc_add_notice')) {
                 wc_add_notice('人机校验未通过，请刷新页面后重新下单。', 'error');
             }
             return false;
         }
 
+        if ($gate['force_live_verify']) {
+            $context['bypass_circuit_open'] = true;
+        }
         $ip      = $remoteIp !== null ? $remoteIp : Verifier::clientIp();
-        $outcome = $this->verifier->verifyRequest($post, $ip, false);
+        $outcome = $this->verifier->verifyRequest($post, $ip, false, $context);
 
         if (!$outcome['allowed']) {
             if (function_exists('wc_add_notice')) {
-                wc_add_notice('请完成人机验证后再提交订单。', 'error');
+                $msg = isset($outcome['error']) && is_wp_error($outcome['error'])
+                    ? $outcome['error']->get_error_message()
+                    : '请完成人机验证后再提交订单。';
+                wc_add_notice($msg, 'error');
             }
             return false;
         }
 
         return true;
+    }
+
+    /**
+     * @param object $error
+     */
+    private static function extractErrorCode($error, string $fallback): string
+    {
+        if (method_exists($error, 'get_error_code')) {
+            $code = (string) $error->get_error_code();
+            if ($code !== '') {
+                return $code;
+            }
+        }
+        if (isset($error->errors) && is_array($error->errors)) {
+            foreach ($error->errors as $key => $_messages) {
+                if (is_string($key) && $key !== '') {
+                    return $key;
+                }
+            }
+        }
+
+        return $fallback;
     }
 }
