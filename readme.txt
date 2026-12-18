@@ -4,7 +4,7 @@ Tags: captcha, anti-spam, proof-of-work, turnstile, woocommerce
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,6 +58,13 @@ Yes. You may define `WORDYEAH_CAPTCHA_MODE`, `WORDYEAH_CAPTCHA_SITEKEY`, `WORDYE
 Use the `wordyeah_captcha_script_nonce` filter to return the active request nonce string.
 
 == Changelog ==
+
+= 0.2.2 =
+* Security: Fail closed when verification token is missing while upstream is healthy (preventing empty-token bypass under default fail-open login settings).
+* Security: Escaped admin diagnostics output via DOM textContent instead of innerHTML.
+* Fixed WooCommerce login double-verification via in-memory per-request guard and hooked WooCommerce lost-password form widget rendering.
+* Upgraded embedded widget (`assets/js/wordyeah-challenge.js`) to v0.9.4 with `wordyeah-pow-v2`, pure-JS SHA-256 HTTP fallback, Shadow DOM, silent CSP worker fallback, and WCAG 2.2 AA.
+* Fixed HealthCheck (`POST` to `/v1/public/challenge/issue` and strict invalid-secret detection), multi-form/WooCommerce AJAX re-rendering, CF7/WPForms post-submit widget reset, wp-admin comment quick-reply and REST comment handling, strict-types null guards, WP-CLI/App Password support, and Multisite uninstall cleanup.
 
 = 0.2.1 =
 * Added AI Agent authentication header passthrough (`X-WordYeah-Agent-Pass`, RFC 9421 `Signature` + `Signature-Input`, and optional `Signature-Agent`) to `/v1/siteverify` with CRLF and control-byte sanitization, allowing verified agents to authenticate even without a browser captcha token.

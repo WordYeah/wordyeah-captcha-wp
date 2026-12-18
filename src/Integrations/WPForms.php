@@ -51,11 +51,13 @@ final class WPForms
     }
 
     /**
-     * @param array<string, mixed> $formData
+     * @param mixed $formData
      */
-    public function renderWidget(array $formData = []): void
+    public function renderWidget($formData = []): void
     {
-        $formId = isset($formData['id']) ? (string) $formData['id'] : '0';
+        $formId = (is_array($formData) && isset($formData['id']) && is_scalar($formData['id']))
+            ? (string) $formData['id']
+            : '0';
         echo '<div class="wpforms-field wy-wpforms-wrap">'
             . $this->renderer->render('wpforms-' . $formId, self::ACTION_SUBMIT)
             . '</div>';
@@ -64,15 +66,15 @@ final class WPForms
     /**
      * Validate WPForms submission (fail-closed).
      *
-     * @param array<string, mixed>      $fields
-     * @param array<string, mixed>      $entry
-     * @param array<string, mixed>      $formData
+     * @param mixed                     $fields
+     * @param mixed                     $entry
+     * @param mixed                     $formData
      * @param array<string, mixed>|null $postData
      */
-    public function validateSubmission(array $fields, array $entry, array $formData, ?array $postData = null, ?string $remoteIp = null): bool
+    public function validateSubmission($fields = [], $entry = [], $formData = [], ?array $postData = null, ?string $remoteIp = null): bool
     {
         $post    = $postData !== null ? $postData : $_POST;
-        $formId  = (int) ($formData['id'] ?? 0);
+        $formId  = (is_array($formData) && isset($formData['id'])) ? (int) $formData['id'] : 0;
         $context = [
             'action'  => self::ACTION_SUBMIT,
             'form_id' => $formId,

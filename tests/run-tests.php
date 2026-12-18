@@ -65,31 +65,83 @@ final class WP_Error
     }
 }
 
-$GLOBALS['wy_test_options']    = [];
-$GLOBALS['wy_test_transients'] = [];
-$GLOBALS['wy_test_filters']    = [];
-$GLOBALS['wy_test_actions']    = [];
-$GLOBALS['wy_test_http']       = null;
-$GLOBALS['wy_test_admin']      = false;
-$GLOBALS['wy_test_die']        = null;
-$GLOBALS['wy_test_wc_notices'] = [];
-$GLOBALS['wy_test_wpforms']    = (object) ['process' => (object) ['errors' => []]];
+$GLOBALS['wy_test_options']        = [];
+$GLOBALS['wy_test_transients']     = [];
+$GLOBALS['wy_test_filters']        = [];
+$GLOBALS['wy_test_actions']        = [];
+$GLOBALS['wy_test_http']           = null;
+$GLOBALS['wy_test_admin']          = false;
+$GLOBALS['wy_test_caps']           = [];
+$GLOBALS['wy_test_is_admin']       = false;
+$GLOBALS['wy_test_doing_ajax']     = false;
+$GLOBALS['wy_test_die']            = null;
+$GLOBALS['wy_test_wc_notices']     = [];
+$GLOBALS['wy_test_wpforms']        = (object) ['process' => (object) ['errors' => []]];
+$GLOBALS['wy_test_multisite']      = false;
+$GLOBALS['wy_test_blog_id']        = 1;
+$GLOBALS['wy_test_blog_stack']     = [];
+$GLOBALS['wy_test_sites']          = [1];
+$GLOBALS['wy_test_site_options']   = [];
+$GLOBALS['wy_test_site_transients'] = [];
+$GLOBALS['wy_test_blog_options']   = [];
+$GLOBALS['wy_test_blog_transients'] = [];
 
 function is_wp_error($thing): bool { return $thing instanceof WP_Error; }
 function get_option(string $k, $default = false) { return array_key_exists($k, $GLOBALS['wy_test_options']) ? $GLOBALS['wy_test_options'][$k] : $default; }
 function update_option(string $k, $v, $autoload = null): bool { $GLOBALS['wy_test_options'][$k] = $v; return true; }
-function delete_option(string $k): bool { unset($GLOBALS['wy_test_options'][$k]); return true; }
+function delete_option(string $k): bool
+{
+    if (!empty($GLOBALS['wy_test_multisite'])) {
+        unset($GLOBALS['wy_test_blog_options'][$GLOBALS['wy_test_blog_id']][$k]);
+    }
+    unset($GLOBALS['wy_test_options'][$k]);
+    return true;
+}
+function delete_site_option(string $k): bool { unset($GLOBALS['wy_test_site_options'][$k]); return true; }
 function get_transient(string $k) { return array_key_exists($k, $GLOBALS['wy_test_transients']) ? $GLOBALS['wy_test_transients'][$k] : false; }
 function set_transient(string $k, $v, int $ttl = 0): bool { $GLOBALS['wy_test_transients'][$k] = $v; $GLOBALS['wy_test_transient_ttls'][$k] = $ttl; return true; }
-function delete_transient(string $k): bool { unset($GLOBALS['wy_test_transients'][$k], $GLOBALS['wy_test_transient_ttls'][$k]); return true; }
+function delete_transient(string $k): bool
+{
+    if (!empty($GLOBALS['wy_test_multisite'])) {
+        unset($GLOBALS['wy_test_blog_transients'][$GLOBALS['wy_test_blog_id']][$k]);
+    }
+    unset($GLOBALS['wy_test_transients'][$k], $GLOBALS['wy_test_transient_ttls'][$k]);
+    return true;
+}
+function delete_site_transient(string $k): bool { unset($GLOBALS['wy_test_site_transients'][$k]); return true; }
+function is_multisite(): bool { return !empty($GLOBALS['wy_test_multisite']); }
+function get_sites(array $args = []): array { return $GLOBALS['wy_test_sites']; }
+function switch_to_blog(int $blogId): bool
+{
+    $GLOBALS['wy_test_blog_stack'][] = $GLOBALS['wy_test_blog_id'];
+    $GLOBALS['wy_test_blog_id']      = $blogId;
+    return true;
+}
+function restore_current_blog(): bool
+{
+    if (!empty($GLOBALS['wy_test_blog_stack'])) {
+        $GLOBALS['wy_test_blog_id'] = (int) array_pop($GLOBALS['wy_test_blog_stack']);
+    }
+    return true;
+}
 function wp_salt(string $scheme = 'auth'): string { return 'unit-test-salt-' . $scheme; }
 function wp_json_encode($data) { return json_encode($data); }
 function esc_attr(string $v): string { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }
+function esc_html(string $v): string { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }
 function esc_url_raw(string $v): string { return filter_var($v, FILTER_SANITIZE_URL) ?: ''; }
 function home_url(string $path = ''): string { return 'https://site.example' . $path; }
-function current_user_can(string $cap): bool { return $cap === 'manage_options' && !empty($GLOBALS['wy_test_admin']); }
-function is_admin(): bool { return false; }
-function wp_doing_ajax(): bool { return false; }
+function admin_url(string $path = ''): string { return 'https://site.example/wp-admin/' . ltrim($path, '/'); }
+function wp_create_nonce(string $action = ''): string { return 'test-nonce-' . $action; }
+function checked($checked, $current = true, bool $display = true): string { return $checked == $current ? ' checked="checked"' : ''; }
+function current_user_can(string $cap): bool
+{
+    if (!empty($GLOBALS['wy_test_caps'][$cap])) {
+        return true;
+    }
+    return $cap === 'manage_options' && !empty($GLOBALS['wy_test_admin']);
+}
+function is_admin(): bool { return !empty($GLOBALS['wy_test_is_admin']); }
+function wp_doing_ajax(): bool { return !empty($GLOBALS['wy_test_doing_ajax']); }
 function add_action(string $tag, $cb, int $p = 10, int $a = 1): void
 {
     $GLOBALS['wy_test_actions'][$tag][] = ['cb' => $cb, 'accepted_args' => $a];
@@ -132,6 +184,8 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
+use WordYeah\Captcha\Admin\SettingsPage;
+use WordYeah\Captcha\HealthCheck;
 use WordYeah\Captcha\Integrations\Comments;
 use WordYeah\Captcha\Integrations\ContactForm7;
 use WordYeah\Captcha\Integrations\CoreAuth;
@@ -159,14 +213,26 @@ function assertTrue(bool $cond, string $label): void
 
 function resetEnv(array $settings = []): void
 {
-    $GLOBALS['wy_test_options']    = [Options::OPTION_KEY => array_merge(Options::defaults(), $settings)];
-    $GLOBALS['wy_test_transients'] = [];
-    $GLOBALS['wy_test_filters']    = [];
-    $GLOBALS['wy_test_actions']    = [];
-    $GLOBALS['wy_test_admin']      = false;
-    $GLOBALS['wy_test_die']        = null;
-    $GLOBALS['wy_test_wc_notices'] = [];
-    $GLOBALS['wy_test_wpforms']    = (object) ['process' => (object) ['errors' => []]];
+    $GLOBALS['wy_test_options']        = [Options::OPTION_KEY => array_merge(Options::defaults(), $settings)];
+    $GLOBALS['wy_test_transients']     = [];
+    $GLOBALS['wy_test_filters']        = [];
+    $GLOBALS['wy_test_actions']        = [];
+    $GLOBALS['wy_test_admin']          = false;
+    $GLOBALS['wy_test_caps']           = [];
+    $GLOBALS['wy_test_is_admin']       = false;
+    $GLOBALS['wy_test_doing_ajax']     = false;
+    $GLOBALS['wy_test_die']            = null;
+    $GLOBALS['wy_test_wc_notices']     = [];
+    $GLOBALS['wy_test_wpforms']        = (object) ['process' => (object) ['errors' => []]];
+    $GLOBALS['wy_test_multisite']      = false;
+    $GLOBALS['wy_test_blog_id']        = 1;
+    $GLOBALS['wy_test_blog_stack']     = [];
+    $GLOBALS['wy_test_sites']          = [1];
+    $GLOBALS['wy_test_site_options']   = [];
+    $GLOBALS['wy_test_site_transients'] = [];
+    $GLOBALS['wy_test_blog_options']   = [];
+    $GLOBALS['wy_test_blog_transients'] = [];
+    CoreAuth::resetRequestState();
 
     unset(
         $_SERVER['HTTP_X_WORDYEAH_AGENT_PASS'],
@@ -530,15 +596,15 @@ assertTrue(
     'Open circuit breaker skips upstream HTTP and gracefully degrades to Fail-Open L1'
 );
 
-// 6d. Bundled widget size <= 8.5 KB (8,704 B)
+// 6d. Bundled widget size <= 16 KB (16,384 B) to support wordyeah-pow-v2 + pure-JS SHA-256
 $widgetPath = dirname(__DIR__) . '/assets/js/wordyeah-challenge.js';
 $widgetSize = is_readable($widgetPath) ? (int) filesize($widgetPath) : 0;
 $widgetCode = is_readable($widgetPath) ? (string) file_get_contents($widgetPath) : '';
 assertTrue(
-    $widgetSize > 0 && $widgetSize <= 8704
+    $widgetSize > 0 && $widgetSize <= 16384
     && strpos($widgetCode, 'captcha.wenpai.net') !== false
     && strpos($widgetCode, 'captcha.wuyan.org') !== false,
-    "Bundled widget assets/js/wordyeah-challenge.js ({$widgetSize} B) <= 8.5 KB with dual-node failover"
+    "Bundled widget assets/js/wordyeah-challenge.js ({$widgetSize} B) <= 16 KB with dual-node failover"
 );
 
 // ---------------------------------------------------------------------------
@@ -842,15 +908,431 @@ assertTrue(
     'wordyeah_captcha_allow_verified_agent=false blocks agent, suppresses verified_agent action, and returns explicit WP_Error'
 );
 
-// 7f. Version sync check (0.2.1)
+// 7f. Version sync check (0.2.2)
 $pluginMain = (string) file_get_contents(dirname(__DIR__) . '/wordyeah-captcha.php');
 $readmeTxt  = (string) file_get_contents(dirname(__DIR__) . '/readme.txt');
 assertTrue(
-    strpos($pluginMain, "Version:           0.2.1") !== false
-    && strpos($pluginMain, "define('WORDYEAH_CAPTCHA_VERSION', '0.2.1');") !== false
-    && strpos($readmeTxt, 'Stable tag: 0.2.1') !== false
-    && strpos($readmeTxt, '= 0.2.1 =') !== false,
-    'Plugin header, WORDYEAH_CAPTCHA_VERSION constant, and readme.txt synced to 0.2.1'
+    strpos($pluginMain, "Version:           0.2.2") !== false
+    && strpos($pluginMain, "define('WORDYEAH_CAPTCHA_VERSION', '0.2.2');") !== false
+    && strpos($readmeTxt, 'Stable tag: 0.2.2') !== false
+    && strpos($readmeTxt, '= 0.2.2 =') !== false,
+    'Plugin header, WORDYEAH_CAPTCHA_VERSION constant, and readme.txt synced to 0.2.2'
+);
+
+// ---------------------------------------------------------------------------
+// 8. P0 / P1 / P2 Security, WooCommerce, HealthCheck, Widget & Compat Fixes
+// ---------------------------------------------------------------------------
+echo "8. P0 / P1 / P2 Regression Suite\n";
+
+// 8a. P0-7: Missing/empty token fails CLOSED when circuit breaker is closed, even with failOpen=true
+resetEnv([
+    'mode'                  => Options::MODE_WORDYEAH,
+    'wordyeah_secret'       => 'wy_secret_p07',
+    'wordyeah_verify_url'   => 'https://captcha.wenpai.net/v1/siteverify',
+    'fail_open_login'       => true,
+    'comments_degrade_hold' => true,
+]);
+$GLOBALS['wy_test_http'] = static function () {
+    return ['code' => 200, 'body' => json_encode(['success' => true])];
+};
+assertTrue(
+    Verifier::allows(Verifier::RESULT_MISSING, true) === false
+    && Verifier::allows(Verifier::RESULT_MISSING, true, false) === false
+    && Verifier::allows(Verifier::RESULT_MISSING, true, true) === true
+    && Verifier::allows(Verifier::RESULT_UNAVAILABLE, true, false) === true,
+    'P0-7: Verifier::allows rejects RESULT_MISSING unless circuit/degraded mode is active'
+);
+
+$missingRes = $verifier->verifyRequest([], '198.51.100.60', true);
+$loginMissing = $coreAuth->verifyLogin($userObj, 'alice', 'pw', validL1Post($l1, 'wp_login'), '198.51.100.60');
+$wcLoginMissing = $wc->verifyLogin(new WP_Error(), 'alice', 'pw', validL1Post($l1, 'woo_login'), '198.51.100.60');
+$comments->verifyComment(['comment_content' => 'bot', 'comment_type' => 'comment'], validL1Post($l1, 'wp_comment'), '198.51.100.60');
+assertTrue(
+    $missingRes['allowed'] === false
+    && $missingRes['result'] === Verifier::RESULT_MISSING
+    && is_wp_error($loginMissing)
+    && $wcLoginMissing->has_errors()
+    && $GLOBALS['wy_test_die'] !== null,
+    'P0-7: Empty token fails closed on CoreAuth login, WooCommerce login, and Comments when circuit is closed'
+);
+
+// When circuit breaker IS open, empty token gracefully degrades to fail-open L1
+set_transient('wy_cb_open', 1, 60);
+$GLOBALS['wy_test_die'] = null;
+$missingCbOpen = $verifier->verifyRequest([], '198.51.100.61', true);
+$loginCbOpen   = $coreAuth->verifyLogin($userObj, 'alice', 'pw', validL1Post($l1, 'wp_login'), '198.51.100.61');
+assertTrue(
+    $missingCbOpen['allowed'] === true
+    && $missingCbOpen['degraded'] === true
+    && $missingCbOpen['result'] === Verifier::RESULT_CIRCUIT_OPEN
+    && $loginCbOpen === $userObj,
+    'P0-7: Empty token still fails open when circuit breaker IS open'
+);
+delete_transient('wy_cb_open');
+
+// Explicit degraded_mode context with failOpen=true allows RESULT_MISSING
+$missingDegradedCtx = $verifier->verifyRequest([], '198.51.100.61', true, ['degraded_mode' => true]);
+assertTrue(
+    $missingDegradedCtx['allowed'] === true
+    && $missingDegradedCtx['degraded'] === true
+    && $missingDegradedCtx['result'] === Verifier::RESULT_MISSING,
+    'P0-7: Explicit degraded_mode context permits RESULT_MISSING when failOpen=true'
+);
+
+// 8b. P0-8: WooCommerce login double-verify guard & WooCommerce lost-password widget
+resetEnv([
+    'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_secret'     => 'wy_secret_p08',
+    'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
+]);
+$wcHttpCalls = 0;
+$GLOBALS['wy_test_http'] = static function () use (&$wcHttpCalls) {
+    $wcHttpCalls++;
+    return ['code' => 200, 'body' => json_encode(['success' => true])];
+};
+$wcLoginPost = array_merge(validL1Post($l1, 'woo_login'), ['wordyeah_token' => 'single-use-wc-tok-1']);
+$wcErr1      = $wc->verifyLogin(new WP_Error(), 'shopper', 'secret', $wcLoginPost, '198.51.100.62');
+// Subsequent wp_signon() fires authenticate -> CoreAuth::verifyLogin with same POST & token
+$coreAfterWc = $coreAuth->verifyLogin($userObj, 'shopper', 'secret', $wcLoginPost, '198.51.100.62');
+assertTrue(
+    !$wcErr1->has_errors()
+    && $coreAfterWc === $userObj
+    && $wcHttpCalls === 1,
+    'P0-8: WooCommerce login passes once and CoreAuth::verifyLogin does not double-verify consumed token'
+);
+
+// Spoofed $_POST['woocommerce-login-nonce'] without verified PHP flag MUST NOT bypass CoreAuth::verifyLogin
+$spoofPost = array_merge(validL1Post($l1, 'wp_login'), [
+    'woocommerce-login-nonce' => 'spoofed-nonce',
+    'wordyeah_token'          => 'single-use-wc-tok-1', // already replayed!
+]);
+$spoofRes = $coreAuth->verifyLogin($userObj, 'attacker', 'pw', $spoofPost, '198.51.100.62');
+assertTrue(
+    is_wp_error($spoofRes),
+    'P0-8: Spoofed woocommerce-login-nonce POST cannot bypass CoreAuth::verifyLogin'
+);
+
+// Failed WooCommerce login MUST NOT set verified flag
+$GLOBALS['wy_test_http'] = static function () {
+    return ['code' => 200, 'body' => json_encode(['success' => false])];
+};
+$wcFailPost = array_merge(validL1Post($l1, 'woo_login'), ['wordyeah_token' => 'bad-wc-tok']);
+$wcFailErr  = $wc->verifyLogin(new WP_Error(), 'shopper', 'secret', $wcFailPost, '198.51.100.62');
+$coreAfterFail = $coreAuth->verifyLogin($userObj, 'shopper', 'secret', $wcFailPost, '198.51.100.62');
+assertTrue(
+    $wcFailErr->has_errors() && is_wp_error($coreAfterFail),
+    'P0-8: Failed WooCommerce login leaves CoreAuth guard closed'
+);
+
+// WooCommerce lost-password renders widget + L1 fields matching CoreAuth::verifyLostPassword
+$wcLostPayload = null;
+$GLOBALS['wy_test_http'] = static function (string $m, string $url, array $args) use (&$wcLostPayload) {
+    $wcLostPayload = json_decode((string) ($args['body'] ?? '{}'), true);
+    return ['code' => 200, 'body' => json_encode(['success' => true])];
+};
+ob_start();
+$wc->renderLostPasswordWidget();
+$wcLostHtml = (string) ob_get_clean();
+$wcLostErr  = new WP_Error();
+$coreAuth->verifyLostPassword($wcLostErr, array_merge(validL1Post($l1, 'wp_lostpassword'), ['wordyeah_token' => 'wc-lp-tok']), '198.51.100.62');
+assertTrue(
+    strpos($wcLostHtml, 'data-action="wp_lostpassword"') !== false
+    && strpos($wcLostHtml, L1Guard::SIGNATURE_FIELD) !== false
+    && !$wcLostErr->has_errors()
+    && ($wcLostPayload['expected_action'] ?? '') === 'wp_lostpassword',
+    'P0-8: WooCommerce lost-password renders widget + L1 fields matching CoreAuth lostpassword_post action'
+);
+
+// Verify WooCommerce::register() hooks woocommerce_lostpassword_form when WooCommerce class exists
+if (!class_exists('WooCommerce')) {
+    eval('class WooCommerce {}');
+}
+resetEnv(['enable_woocommerce' => true, 'enable_lostpassword' => true]);
+$wc->register();
+assertTrue(
+    !empty($GLOBALS['wy_test_actions']['woocommerce_lostpassword_form']),
+    'P0-8: WooCommerce::register() hooks woocommerce_lostpassword_form'
+);
+
+// 8c. P1-1: Admin diagnostics uses safe DOM nodes (no innerHTML XSS)
+resetEnv();
+$settingsPage = new SettingsPage($opts, $verifier);
+$diagRef      = new ReflectionMethod($settingsPage, 'renderDiagnosticsTab');
+$diagRef->setAccessible(true);
+ob_start();
+$diagRef->invoke($settingsPage);
+$diagHtml = (string) ob_get_clean();
+assertTrue(
+    strpos($diagHtml, 'out.innerHTML') === false
+    && strpos($diagHtml, 'document.createElement') !== false
+    && strpos($diagHtml, 'textContent') !== false,
+    'P1-1: Admin diagnostics renders check rows via createElement + textContent without innerHTML'
+);
+
+// 8d. P1-2: HealthCheck uses POST JSON for /issue and catches invalid secret on HTTP 200
+resetEnv([
+    'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_hc',
+    'wordyeah_secret'     => 'wy_bad_secret',
+    'wordyeah_issue_url'  => 'https://captcha.wenpai.net/v1/public/challenge/issue',
+    'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
+]);
+$hcCalls = [];
+$GLOBALS['wy_test_http'] = static function (string $method, string $url, array $args) use (&$hcCalls) {
+    $hcCalls[] = ['method' => $method, 'url' => $url, 'body' => $args['body'] ?? ''];
+    if (strpos($url, '/issue') !== false) {
+        return ['code' => 200, 'body' => json_encode(['challenge' => 'ok'])];
+    }
+    return ['code' => 200, 'body' => json_encode(['success' => false, 'error-codes' => ['invalid-input-secret']])];
+};
+$hcBad1 = HealthCheck::run($opts);
+$issueBodyDecoded = json_decode((string) ($hcCalls[0]['body'] ?? '{}'), true);
+assertTrue(
+    ($hcCalls[0]['method'] ?? '') === 'POST'
+    && ($issueBodyDecoded['sitekey'] ?? '') === 'wy_site_hc'
+    && $hcBad1['checks'][0]['ok'] === true
+    && $hcBad1['checks'][1]['ok'] === false
+    && $hcBad1['ok'] === false,
+    'P1-2: HealthCheck POSTs JSON sitekey to /issue and fails on HTTP 200 invalid-input-secret'
+);
+
+$GLOBALS['wy_test_http'] = static function (string $method, string $url) {
+    if (strpos($url, '/issue') !== false) {
+        return ['code' => 200, 'body' => json_encode(['challenge' => 'ok'])];
+    }
+    return ['code' => 200, 'body' => json_encode(['success' => false, 'reason' => 'invalid_secret'])];
+};
+$hcBad2 = HealthCheck::run($opts);
+assertTrue(
+    $hcBad2['checks'][1]['ok'] === false && $hcBad2['ok'] === false,
+    'P1-2: HealthCheck fails on HTTP 200 reason=invalid_secret'
+);
+
+$GLOBALS['wy_test_http'] = static function (string $method, string $url) {
+    if (strpos($url, '/issue') !== false) {
+        return ['code' => 200, 'body' => json_encode(['challenge' => 'ok'])];
+    }
+    return ['code' => 200, 'body' => json_encode(['success' => false, 'reason' => 'invalid_token'])];
+};
+$hcGood = HealthCheck::run($opts);
+assertTrue(
+    $hcGood['checks'][0]['ok'] === true
+    && $hcGood['checks'][1]['ok'] === true
+    && $hcGood['ok'] === true,
+    'P1-2: HealthCheck succeeds when /issue POST returns 200 and /verify rejects probe token with valid secret'
+);
+
+// 8e. P1-3: Multi-form & WooCommerce AJAX mounting + CF7/WPForms reset hooks
+resetEnv(['mode' => Options::MODE_WORDYEAH, 'wordyeah_sitekey' => 'wy_pub_multi']);
+$wyScriptHtml = $renderer->render('woo_checkout', 'woo_checkout');
+assertTrue(
+    strpos($wyScriptHtml, 'window.__wyWpBridge') !== false
+    && strpos($wyScriptHtml, 'wordyeahChallenge.render') !== false
+    && strpos($wyScriptHtml, 'wordyeahChallenge.reset') !== false
+    && strpos($wyScriptHtml, 'updated_checkout') !== false
+    && strpos($wyScriptHtml, 'checkout_error') !== false
+    && strpos($wyScriptHtml, 'wpcf7invalid') !== false
+    && strpos($wyScriptHtml, 'wpcf7spam') !== false
+    && strpos($wyScriptHtml, 'wpcf7mailfailed') !== false
+    && strpos($wyScriptHtml, 'wpcf7mailsent') !== false
+    && strpos($wyScriptHtml, 'wpformsAjaxSubmitFailed') !== false
+    && strpos($wyScriptHtml, 'wpformsAjaxSubmitCompleted') !== false,
+    'P1-3: WidgetRenderer mounts newly inserted widgets on multi-form/AJAX and binds CF7/WPForms/Woo reset hooks'
+);
+
+// 8f. P1-4: Comments exempts Editors on wp-admin AJAX replyto-comment (but not unauthenticated spoofers)
+resetEnv([
+    'mode'                 => Options::MODE_WORDYEAH,
+    'wordyeah_secret'      => 'wy_secret_p14',
+    'wordyeah_verify_url'  => 'https://captcha.wenpai.net/v1/siteverify',
+    'comments_skip_admins' => true,
+]);
+$GLOBALS['wy_test_is_admin']   = true;
+$GLOBALS['wy_test_doing_ajax'] = true;
+$GLOBALS['wy_test_caps']       = ['moderate_comments' => true]; // Editor (not manage_options)
+$comments->verifyComment(['comment_content' => 'Editor reply', 'comment_type' => 'comment'], ['action' => 'replyto-comment'], '198.51.100.70');
+assertTrue(
+    $GLOBALS['wy_test_die'] === null,
+    'P1-4: Editor with moderate_comments is exempt on wp-admin AJAX replyto-comment'
+);
+
+$GLOBALS['wy_test_caps'] = []; // Unauthenticated user spoofing action=replyto-comment
+$comments->verifyComment(['comment_content' => 'Spoof reply', 'comment_type' => 'comment'], ['action' => 'replyto-comment'], '198.51.100.70');
+assertTrue(
+    $GLOBALS['wy_test_die'] !== null,
+    'P1-4: Unauthenticated user spoofing action=replyto-comment is still blocked'
+);
+
+// 8g. P1-5: Strict-types null safety & Application Password bypass
+resetEnv([
+    'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_secret'     => 'wy_secret_p15',
+    'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
+]);
+$strictSafe = true;
+try {
+    $coreAuth->verifyLogin($userObj, null, null, [], '198.51.100.71');
+    $coreAuth->verifyRegistration(new WP_Error(), null, null, [], '198.51.100.71');
+    $coreAuth->verifyLostPassword(new WP_Error(), (object) ['ID' => 1], '198.51.100.71');
+    $wc->verifyLogin(new WP_Error(), null, null, [], '198.51.100.71');
+    $wc->verifyRegistration(new WP_Error(), null, null, null, [], '198.51.100.71');
+    $comments->verifyComment('not-an-array', [], '198.51.100.71');
+    $comments->filterApprovedStatus(1, null);
+    $cf7->injectIntoForm(null);
+    $cf7->validateSubmission(new stdClass(), null, [], '198.51.100.71');
+    ob_start();
+    $wpf->renderWidget(null);
+    ob_end_clean();
+    $wpf->validateSubmission(null, null, null, [], '198.51.100.71');
+    $settingsPage->enqueueAssets(null);
+} catch (\Throwable $e) {
+    $strictSafe = false;
+}
+assertTrue(
+    $strictSafe === true,
+    'P1-5: Hook callbacks accept null/non-string WordPress args without throwing TypeError'
+);
+
+// Application Password bypass is one-shot and only triggers after application_password_did_authenticate
+$GLOBALS['wy_test_http'] = static function () {
+    return ['code' => 200, 'body' => json_encode(['success' => false])];
+};
+$coreAuth->markApplicationPasswordAuthenticated($userObj, ['uuid' => 'app-1']);
+$appPwAllowed = $coreAuth->verifyLogin($userObj, 'api_user', 'app_pw_token', ['log' => 'api_user'], '198.51.100.72');
+$appPwSecond  = $coreAuth->verifyLogin($userObj, 'api_user', 'app_pw_token', ['log' => 'api_user'], '198.51.100.72');
+assertTrue(
+    $appPwAllowed === $userObj && is_wp_error($appPwSecond),
+    'P1-5: Application Password skips CAPTCHA once via application_password_did_authenticate and resets immediately'
+);
+
+// 8h. P2: Server replay reason mapping, CF7 backreference safety + non-empty invalidation target, Multisite uninstall
+resetEnv([
+    'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_secret'     => 'wy_secret_p2',
+    'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
+    'brand_label'         => '$100 $0 \\1 Brand',
+]);
+$GLOBALS['wy_test_http'] = static function () {
+    return ['code' => 200, 'body' => json_encode(['success' => false, 'reason' => 'challenge_replayed_or_unknown'])];
+};
+$replay1 = $verifier->verifyRequest(['wordyeah_token' => 'srv-replay-1'], '198.51.100.80', false);
+$GLOBALS['wy_test_http'] = static function () {
+    return ['code' => 200, 'body' => json_encode(['success' => false, 'error-codes' => ['timeout-or-duplicate']])];
+};
+$replay2 = $verifier->verifyRequest(['wordyeah_token' => 'srv-replay-2'], '198.51.100.80', false);
+assertTrue(
+    $replay1['result'] === Verifier::RESULT_REPLAY && $replay1['allowed'] === false
+    && $replay2['result'] === Verifier::RESULT_REPLAY && $replay2['allowed'] === false,
+    'P2: Server replay reasons challenge_replayed_or_unknown and timeout-or-duplicate map to RESULT_REPLAY'
+);
+
+$cf7InjectedDollar = $cf7->injectIntoForm('<p><input type="submit" value="Send" /></p>');
+assertTrue(
+    strpos($cf7InjectedDollar, 'data-brand="$100 $0 \\1 Brand"') !== false
+    && strpos($cf7InjectedDollar, 'wpcf7-form-control-wrap') !== false
+    && strpos($cf7InjectedDollar, 'data-name="wordyeah_token"') !== false,
+    'P2: CF7 injectIntoForm avoids preg_replace backreference corruption and wraps control'
+);
+
+$cf7TargetCapture = null;
+$cf7Mock2 = new class ($cf7TargetCapture) {
+    /** @var mixed */
+    public $target;
+    public function __construct(&$ref) { $this->target = &$ref; }
+    public function invalidate($tag, string $msg): void { $this->target = $tag; }
+};
+$cf7->validateSubmission($cf7Mock2, [], [], '198.51.100.81');
+assertTrue(
+    is_array($cf7TargetCapture) && ($cf7TargetCapture['name'] ?? '') === 'wordyeah_token',
+    'P2: CF7 validateSubmission invalidates non-empty form tag target instead of empty string'
+);
+
+// Multisite uninstall.php cleans per-blog options, transients, wy_tok_* rows, and network options
+resetEnv();
+$GLOBALS['wy_test_multisite'] = true;
+$GLOBALS['wy_test_sites']     = [1, 2];
+$GLOBALS['wy_test_blog_options'] = [
+    1 => ['wordyeah_captcha_settings' => ['a' => 1], 'wordyeah_captcha_stats_7d' => ['b' => 2]],
+    2 => ['wordyeah_captcha_settings' => ['a' => 3], 'wordyeah_captcha_stats_7d' => ['b' => 4]],
+];
+$GLOBALS['wy_test_blog_transients'] = [
+    1 => ['wy_cb_fails' => 2, 'wy_cb_open' => 1],
+    2 => ['wy_cb_fails' => 1, 'wy_cb_open' => 1],
+];
+$GLOBALS['wy_test_site_options']    = ['wordyeah_captcha_settings' => ['n' => 1], 'wordyeah_captcha_stats_7d' => ['n' => 2]];
+$GLOBALS['wy_test_site_transients'] = ['wy_cb_fails' => 1, 'wy_cb_open' => 1];
+$wpdbQueries = [];
+$wpdb = new class ($wpdbQueries) {
+    public $options = 'wp_options';
+    /** @var array<int, string> */
+    public $queries;
+    public function __construct(array &$q) { $this->queries = &$q; }
+    public function prepare(string $sql, ...$args): string { return vsprintf(str_replace('%s', "'%s'", $sql), $args); }
+    public function query(string $sql): int { $this->queries[] = $sql; return 1; }
+};
+if (!defined('WP_UNINSTALL_PLUGIN')) {
+    define('WP_UNINSTALL_PLUGIN', true);
+}
+require dirname(__DIR__) . '/uninstall.php';
+assertTrue(
+    empty($GLOBALS['wy_test_blog_options'][1])
+    && empty($GLOBALS['wy_test_blog_options'][2])
+    && empty($GLOBALS['wy_test_blog_transients'][1])
+    && empty($GLOBALS['wy_test_blog_transients'][2])
+    && empty($GLOBALS['wy_test_site_options'])
+    && empty($GLOBALS['wy_test_site_transients'])
+    && count($wpdbQueries) === 2,
+    'P2: Multisite uninstall.php cleans per-blog options, transients, wy_tok_* rows, and network options across all sites'
+);
+
+// 8i. REST_REQUEST (Comments graceful WP_Error without wp_die) & WP_CLI (CoreAuth bypass)
+// Placed at the end because PHP constants cannot be undefined in the same process.
+resetEnv([
+    'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_secret'     => 'wy_secret_rest',
+    'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
+]);
+define('REST_REQUEST', true);
+$restData = ['comment_content' => 'Anonymous REST spam', 'comment_type' => 'comment'];
+$comments->verifyComment($restData, [], '198.51.100.90');
+$restApproved = $comments->filterApprovedStatus(1, $restData);
+assertTrue(
+    $GLOBALS['wy_test_die'] === null
+    && is_wp_error($restApproved)
+    && ($restApproved->error_data[$restApproved->get_error_code()]['status'] ?? 0) === 403,
+    'P1-4: REST_REQUEST comment rejection returns 403 WP_Error via pre_comment_approved without wp_die()'
+);
+
+$GLOBALS['wy_test_caps'] = ['moderate_comments' => true];
+$comments->verifyComment($restData, [], '198.51.100.90');
+$restEditorApproved = $comments->filterApprovedStatus(1, $restData);
+assertTrue(
+    $GLOBALS['wy_test_die'] === null && $restEditorApproved === 1,
+    'P1-4: Authenticated moderator REST comment passes cleanly'
+);
+
+// Verify WP_CLI independently in an isolated PHP process (where REST_REQUEST is not defined)
+$wpCliCmd = escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg(
+    'define("WP_CLI", true);'
+    . 'class WP_Error {}'
+    . 'function is_wp_error($x) { return $x instanceof WP_Error; }'
+    . 'require ' . var_export(dirname(__DIR__) . '/src/Stats.php', true) . ';'
+    . 'require ' . var_export(dirname(__DIR__) . '/src/Options.php', true) . ';'
+    . 'require ' . var_export(dirname(__DIR__) . '/src/L1Guard.php', true) . ';'
+    . 'require ' . var_export(dirname(__DIR__) . '/src/Verifier.php', true) . ';'
+    . 'require ' . var_export(dirname(__DIR__) . '/src/WidgetRenderer.php', true) . ';'
+    . 'require ' . var_export(dirname(__DIR__) . '/src/Integrations/CoreAuth.php', true) . ';'
+    . '$o = new WordYeah\Captcha\Options(); $l = new WordYeah\Captcha\L1Guard($o);'
+    . '$v = new WordYeah\Captcha\Verifier($o); $r = new WordYeah\Captcha\WidgetRenderer($o, $l);'
+    . '$c = new WordYeah\Captcha\Integrations\CoreAuth($o, $v, $l, $r);'
+    . '$u = (object) ["ID" => 9];'
+    . '$res = $c->verifyLogin($u, "cli_admin", "pw", ["log" => "cli_admin"], "198.51.100.91");'
+    . 'echo ($res === $u && !defined("REST_REQUEST")) ? "CLI_OK" : "CLI_FAIL";'
+);
+$wpCliOut = trim((string) shell_exec($wpCliCmd));
+assertTrue(
+    $wpCliOut === 'CLI_OK',
+    'P1-5: WP_CLI independently skips interactive CAPTCHA in CoreAuth::verifyLogin (without REST_REQUEST)'
 );
 
 resetEnv();

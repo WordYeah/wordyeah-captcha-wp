@@ -67,9 +67,12 @@ final class SettingsPage
         );
     }
 
-    public function enqueueAssets(string $hookSuffix): void
+    /**
+     * @param mixed $hookSuffix
+     */
+    public function enqueueAssets($hookSuffix = ''): void
     {
-        if ($hookSuffix !== 'settings_page_' . self::MENU_SLUG) {
+        if ((string) $hookSuffix !== 'settings_page_' . self::MENU_SLUG) {
             return;
         }
 
@@ -123,7 +126,7 @@ final class SettingsPage
 
         $settings = $this->options->all();
         $baseUrl  = admin_url('options-general.php?page=' . self::MENU_SLUG);
-        $version  = defined('WORDYEAH_CAPTCHA_VERSION') ? WORDYEAH_CAPTCHA_VERSION : '0.2.1';
+        $version  = defined('WORDYEAH_CAPTCHA_VERSION') ? WORDYEAH_CAPTCHA_VERSION : '0.2.2';
 
         echo '<div class="wrap wy-admin-wrap">';
         echo '<header class="wy-header">'

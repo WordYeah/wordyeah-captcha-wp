@@ -199,7 +199,8 @@ final class Verifier
             $result   = $this->verifyTurnstile($tsToken, $remoteIp);
         }
 
-        $allowed  = self::allows($result, $failOpen);
+        $allowMissingDegrade = (!$bypassCircuit && $this->isCircuitOpen()) || !empty($context['degraded_mode']);
+        $allowed  = self::allows($result, $failOpen, $allowMissingDegrade);
         $degraded = $allowed && (
             $result === self::RESULT_UNAVAILABLE
             || $result === self::RESULT_MISSING
@@ -333,7 +334,7 @@ final class Verifier
         return $this->lastVerification;
     }
 
-    public static function allows(string $result, bool $failOpen): bool
+    public static function allows(string $result, bool $failOpen, bool $circuitOpen = false): bool
     {
         switch ($result) {
             case self::RESULT_PASS:
@@ -344,8 +345,9 @@ final class Verifier
             case self::RESULT_AGENT_DENIED:
                 return false;
             case self::RESULT_UNAVAILABLE:
-            case self::RESULT_MISSING:
                 return $failOpen;
+            case self::RESULT_MISSING:
+                return $failOpen && $circuitOpen;
             default:
                 return false;
         }
@@ -700,8 +702,7 @@ final class Verifier
             $base['action'] = $bodyAction;
         }
 
-        $errorCode = strtolower((string) ($body['error'] ?? ($body['code'] ?? '')));
-        if ($errorCode === 'replay' || $errorCode === 'token_replayed') {
+        if (self::isReplayResponse($body)) {
             $base['result'] = self::RESULT_REPLAY;
             return $base;
         }
@@ -781,6 +782,43 @@ final class Verifier
             'wordyeah_captcha_agent_denied',
             '当前站点策略拒绝该 AI Agent 执行此操作。'
         );
+    }
+
+    /**
+     * Detect replay error codes across WordYeah and Turnstile-compatible responses.
+     *
+     * @param array<string, mixed> $body
+     */
+    private static function isReplayResponse(array $body): bool
+    {
+        $replayCodes = [
+            'replay',
+            'token_replayed',
+            'challenge_replayed_or_unknown',
+            'timeout-or-duplicate',
+        ];
+
+        foreach (['error', 'code', 'reason'] as $field) {
+            if (isset($body[$field]) && is_scalar($body[$field])) {
+                $val = strtolower(trim((string) $body[$field]));
+                if ($val !== '' && in_array($val, $replayCodes, true)) {
+                    return true;
+                }
+            }
+        }
+
+        if (isset($body['error-codes']) && is_array($body['error-codes'])) {
+            foreach ($body['error-codes'] as $errCode) {
+                if (is_scalar($errCode)) {
+                    $val = strtolower(trim((string) $errCode));
+                    if ($val !== '' && in_array($val, $replayCodes, true)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

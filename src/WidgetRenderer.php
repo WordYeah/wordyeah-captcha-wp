@@ -104,8 +104,15 @@ final class WidgetRenderer
             ]);
             $html .= '<script' . $nonceAttr . '>'
                 . '(function(c){'
-                . 'function load(u,fb){if(!u)return;if(document.querySelector("script[data-wy-src=\""+u+"\"]"))return;'
+                . self::bridgeJs()
+                . 'var B=window.__wyWpBridge;'
+                . 'function mountRoot(){var r=document.getElementById(c.rootId);B.mount(r||document);}'
+                . 'function load(u,fb){if(!u)return;'
+                . 'if(window.wordyeahChallenge&&typeof window.wordyeahChallenge.render==="function"){mountRoot();return;}'
+                . 'var ex=B.findScript(u);'
+                . 'if(ex){ex.addEventListener("load",mountRoot);mountRoot();return;}'
                 . 'var s=document.createElement("script");s.async=true;s.defer=true;s.src=u;s.setAttribute("data-wy-src",u);'
+                . 's.addEventListener("load",mountRoot);'
                 . 'if(fb){s.onerror=function(){load(fb,"");};}document.head.appendChild(s);}'
                 . 'load(c.widgetUrl,c.fallbackUrl);'
                 . '})(' . $configJson . ');'
@@ -135,8 +142,9 @@ final class WidgetRenderer
         return '<div class="wy-turnstile-slot" id="' . self::escAttr($slotId) . '" data-sitekey="' . self::escAttr($tsSitekey) . '" data-action="' . self::escAttr($safeAction) . '"></div>'
             . '<script' . $nonceAttr . '>'
             . '(function(c){'
+            . self::bridgeJs()
             . 'function mount(){var el=document.getElementById(c.slotId);if(!el||!window.turnstile||el.dataset.wyMounted)return;'
-            . 'el.dataset.wyMounted="1";window.turnstile.render(el,{sitekey:c.sitekey,action:c.action});}'
+            . 'el.dataset.wyMounted="1";var wid=window.turnstile.render(el,{sitekey:c.sitekey,action:c.action});if(wid!=null)el.dataset.wyTsId=String(wid);}'
             . 'if(window.turnstile){mount();return;}'
             . 'var s=document.querySelector("script[data-wy-ts]");'
             . 'if(!s){s=document.createElement("script");s.async=true;s.defer=true;s.src=c.scriptUrl;s.setAttribute("data-wy-ts","1");document.head.appendChild(s);}'
@@ -177,24 +185,64 @@ final class WidgetRenderer
             . $wyHiddenMarkup
             . '<script' . $nonceAttr . '>'
             . '(function(c){'
+            . self::bridgeJs()
+            . 'var B=window.__wyWpBridge;'
             . 'var root=document.getElementById(c.rootId);if(!root)return;'
             . 'var tsEl=document.getElementById(c.tsSlotId);'
             . 'var wyEl=root.querySelector("[data-wy-slot=wordyeah]");'
             . 'var done=false;'
-            . 'function loadWy(u,fb){if(!u)return;if(document.querySelector("script[data-wy-src=\""+u+"\"]")){if(window.WordYeahCaptcha&&window.WordYeahCaptcha.mountAll){window.WordYeahCaptcha.mountAll(root);}else if(window.wordyeahChallenge&&window.wordyeahChallenge.render){var w=root.querySelector(".wordyeah-widget");if(w&&!w._wy){w._wy=1;window.wordyeahChallenge.render(w);}}return;}'
+            . 'function mountWy(){B.mount(root);}'
+            . 'function loadWy(u,fb){if(!u)return;'
+            . 'if(window.wordyeahChallenge&&typeof window.wordyeahChallenge.render==="function"){mountWy();return;}'
+            . 'var ex=B.findScript(u);'
+            . 'if(ex){ex.addEventListener("load",mountWy);mountWy();return;}'
             . 'var s=document.createElement("script");s.async=true;s.defer=true;s.src=u;s.setAttribute("data-wy-src",u);'
+            . 's.addEventListener("load",mountWy);'
             . 'if(fb){s.onerror=function(){loadWy(fb,"");};}document.head.appendChild(s);}'
             . 'function activateFallback(){if(done)return;done=true;if(tsEl){tsEl.style.display="none";}if(wyEl){wyEl.style.display="block";}loadWy(c.wyWidgetUrl,c.wyFallback);}'
             . 'if(!c.tsSitekey){activateFallback();return;}'
             . 'var timer=window.setTimeout(activateFallback,c.timeoutMs);'
             . 'function mountTs(){if(done||!window.turnstile||!tsEl)return;done=true;window.clearTimeout(timer);'
-            . 'try{window.turnstile.render(tsEl,{sitekey:c.tsSitekey,action:c.tsAction,"error-callback":function(){done=false;activateFallback();}});}catch(e){done=false;activateFallback();}}'
+            . 'try{var wid=window.turnstile.render(tsEl,{sitekey:c.tsSitekey,action:c.tsAction,"error-callback":function(){done=false;activateFallback();}});if(wid!=null)tsEl.dataset.wyTsId=String(wid);}catch(e){done=false;activateFallback();}}'
             . 'if(window.turnstile){mountTs();return;}'
             . 'var s=document.querySelector("script[data-wy-ts]");'
             . 'if(!s){s=document.createElement("script");s.async=true;s.defer=true;s.src=c.tsScriptUrl;s.setAttribute("data-wy-ts","1");s.onerror=activateFallback;document.head.appendChild(s);}'
             . 's.addEventListener("load",mountTs);'
             . '})(' . $configJson . ');'
             . '</script>';
+    }
+
+    /**
+     * Idempotent page-level bridge handling multi-form & AJAX mounting (WooCommerce
+     * updated_checkout) and post-submit/post-failure resets for CF7, WPForms, and WooCommerce.
+     */
+    private static function bridgeJs(): string
+    {
+        return 'if(!window.__wyWpBridge){'
+            . 'var B=window.__wyWpBridge={'
+            . 'findScript:function(u){var list=document.querySelectorAll("script[data-wy-src]");for(var i=0;i<list.length;i++){if(list[i].getAttribute("data-wy-src")===u)return list[i];}return null;},'
+            . 'mount:function(scope){var r=scope&&scope.querySelectorAll?scope:document;'
+            . 'if(window.wordyeahChallenge&&typeof window.wordyeahChallenge.render==="function"){'
+            . 'r.querySelectorAll(".wordyeah-widget[data-wordyeah-challenge]").forEach(function(w){'
+            . 'var sl=w.closest?w.closest("[data-wy-slot=wordyeah]"):null;if(sl&&sl.style&&sl.style.display==="none")return;'
+            . 'if(w._wy)return;w._wy=1;var id=window.wordyeahChallenge.render(w);if(id)w.dataset.wyId=id;});return;}'
+            . 'if(window.WordYeahCaptcha&&typeof window.WordYeahCaptcha.mountAll==="function"){window.WordYeahCaptcha.mountAll(r);}},'
+            . 'reset:function(scope){var r=scope&&scope.querySelectorAll?scope:document;'
+            . 'r.querySelectorAll(".wordyeah-widget").forEach(function(w){if(!window.wordyeahChallenge)return;'
+            . 'if(w.dataset.wyId&&typeof window.wordyeahChallenge.reset==="function"){window.wordyeahChallenge.reset(w.dataset.wyId);}'
+            . 'else if(typeof window.wordyeahChallenge.render==="function"){var inp=w.querySelector("input[type=hidden]");if(inp)inp.value="";var nid=window.wordyeahChallenge.render(w);if(nid)w.dataset.wyId=nid;}});'
+            . 'if(window.turnstile&&typeof window.turnstile.reset==="function"){r.querySelectorAll(".wy-turnstile-slot").forEach(function(t){if(t.dataset.wyTsId){try{window.turnstile.reset(t.dataset.wyTsId);}catch(e){}}});}}'
+            . '};'
+            . 'document.addEventListener("wordyeah:verified",function(e){if(e&&e.target&&e.detail&&e.detail.id){e.target.dataset.wyId=e.detail.id;}});'
+            . 'document.addEventListener("wordyeah:error",function(e){if(e&&e.target&&e.detail&&e.detail.id){e.target.dataset.wyId=e.detail.id;}});'
+            . '["wpcf7invalid","wpcf7spam","wpcf7mailfailed","wpcf7mailsent","wpformsAjaxSubmitFailed","wpformsAjaxSubmitCompleted"].forEach(function(ev){'
+            . 'document.addEventListener(ev,function(e){B.reset(e&&e.target&&e.target.querySelectorAll?e.target:document);});});'
+            . 'function bindJq(){if(B._jq||!window.jQuery)return;B._jq=1;var $=window.jQuery;'
+            . '$(document).on("wpformsAjaxSubmitFailed wpformsAjaxSubmitCompleted",function(e){B.reset(e&&e.target&&e.target.querySelectorAll?e.target:document);});'
+            . '$(document.body).on("updated_checkout",function(){B.mount(document);});'
+            . '$(document.body).on("checkout_error",function(){B.reset(document);});}'
+            . 'bindJq();if(!B._jq){document.addEventListener("DOMContentLoaded",bindJq);}'
+            . '}';
     }
 
     /**

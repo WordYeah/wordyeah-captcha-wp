@@ -55,6 +55,10 @@ final class WooCommerce
         add_action('woocommerce_register_form', [$this, 'renderRegisterWidget']);
         add_filter('woocommerce_process_registration_errors', [$this, 'verifyRegistration'], 10, 4);
 
+        if (!empty($this->options->get('enable_lostpassword', true))) {
+            add_action('woocommerce_lostpassword_form', [$this, 'renderLostPasswordWidget']);
+        }
+
         add_action('woocommerce_review_order_before_submit', [$this, 'renderCheckoutWidget']);
         add_action('woocommerce_checkout_process', [$this, 'verifyCheckout']);
     }
@@ -69,18 +73,27 @@ final class WooCommerce
         echo $this->renderer->render(self::ACTION_REGISTER, self::ACTION_REGISTER);
     }
 
+    public function renderLostPasswordWidget(): void
+    {
+        echo $this->renderer->render(CoreAuth::ACTION_LOSTPASSWORD, CoreAuth::ACTION_LOSTPASSWORD);
+    }
+
     public function renderCheckoutWidget(): void
     {
         echo $this->renderer->render(self::ACTION_CHECKOUT, self::ACTION_CHECKOUT);
     }
 
     /**
-     * @param \WP_Error                 $validationError
+     * @param mixed                     $validationError
+     * @param mixed                     $username
+     * @param mixed                     $password
      * @param array<string, mixed>|null $postData
-     * @return \WP_Error
+     * @return mixed
      */
-    public function verifyLogin($validationError, string $username = '', string $password = '', ?array $postData = null, ?string $remoteIp = null)
+    public function verifyLogin($validationError, $username = '', $password = '', ?array $postData = null, ?string $remoteIp = null)
     {
+        CoreAuth::consumeLoginVerifiedForRequest();
+
         if (!($validationError instanceof \WP_Error)) {
             return $validationError;
         }
@@ -107,17 +120,22 @@ final class WooCommerce
             } else {
                 $validationError->add('wordyeah_wc_login', '请完成人机验证后再登录。');
             }
+        } else {
+            CoreAuth::markLoginVerifiedForRequest();
         }
 
         return $validationError;
     }
 
     /**
-     * @param \WP_Error                 $validationError
+     * @param mixed                     $validationError
+     * @param mixed                     $username
+     * @param mixed                     $password
+     * @param mixed                     $email
      * @param array<string, mixed>|null $postData
-     * @return \WP_Error
+     * @return mixed
      */
-    public function verifyRegistration($validationError, string $username = '', string $password = '', string $email = '', ?array $postData = null, ?string $remoteIp = null)
+    public function verifyRegistration($validationError, $username = '', $password = '', $email = '', ?array $postData = null, ?string $remoteIp = null)
     {
         if (!($validationError instanceof \WP_Error)) {
             return $validationError;

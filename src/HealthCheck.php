@@ -56,7 +56,15 @@ final class HealthCheck
             return ['name' => 'WordYeah Issue URL', 'ok' => false, 'status' => 0, 'message' => '未配置 Issue URL'];
         }
 
-        $res = wp_remote_get($issueUrl, ['timeout' => self::HTTP_TIMEOUT]);
+        $sitekey = trim((string) ($settings['wordyeah_sitekey'] ?? ''));
+        $payload = ['sitekey' => $sitekey];
+        $encoded = function_exists('wp_json_encode') ? wp_json_encode($payload) : json_encode($payload);
+
+        $res = wp_remote_post($issueUrl, [
+            'timeout' => self::HTTP_TIMEOUT,
+            'headers' => ['Content-Type' => 'application/json', 'Accept' => 'application/json'],
+            'body'    => (string) $encoded,
+        ]);
         if (is_wp_error($res)) {
             return ['name' => 'WordYeah Issue URL', 'ok' => false, 'status' => 0, 'message' => $res->get_error_message()];
         }
@@ -96,18 +104,54 @@ final class HealthCheck
             return ['name' => 'WordYeah Verify URL', 'ok' => false, 'status' => 0, 'message' => $res->get_error_message()];
         }
 
-        $code = (int) wp_remote_retrieve_response_code($res);
-        $body = json_decode((string) wp_remote_retrieve_body($res), true);
+        $code      = (int) wp_remote_retrieve_response_code($res);
+        $body      = json_decode((string) wp_remote_retrieve_body($res), true);
         $validJson = is_array($body)
             && (array_key_exists('success', $body) || array_key_exists('ok', $body) || array_key_exists('verified', $body));
-        $ok = $code === 200 && $validJson;
+        $badSecret = is_array($body) && self::hasInvalidSecretIndicator($body);
+        $ok        = $code === 200 && $validJson && !$badSecret;
 
         return [
             'name'    => 'WordYeah Verify URL',
             'ok'      => $ok,
             'status'  => $code,
-            'message' => $ok ? '校验接口响应正常（密钥已验证）' : ('接口响应异常 (HTTP ' . $code . ')'),
+            'message' => $badSecret
+                ? 'WordYeah Secret 无效'
+                : ($ok ? '校验接口响应正常（密钥已验证）' : ('接口响应异常 (HTTP ' . $code . ')')),
         ];
+    }
+
+    /**
+     * Detect invalid-secret indicators returned on HTTP 200 JSON responses.
+     *
+     * @param array<string, mixed> $body
+     */
+    private static function hasInvalidSecretIndicator(array $body): bool
+    {
+        $invalidSecretCodes = [
+            'invalid-input-secret',
+            'invalid_secret',
+            'missing-input-secret',
+            'missing_secret',
+        ];
+
+        if (isset($body['error-codes']) && is_array($body['error-codes'])) {
+            foreach ($body['error-codes'] as $errCode) {
+                if (is_scalar($errCode) && in_array(strtolower(trim((string) $errCode)), $invalidSecretCodes, true)) {
+                    return true;
+                }
+            }
+        }
+
+        foreach (['reason', 'error', 'code'] as $field) {
+            if (isset($body[$field]) && is_scalar($body[$field])) {
+                if (in_array(strtolower(trim((string) $body[$field])), $invalidSecretCodes, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

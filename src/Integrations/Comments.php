@@ -34,6 +34,9 @@ final class Comments
     /** @var bool */
     private $forceHoldCurrentComment = false;
 
+    /** @var \WP_Error|null */
+    private $restRejectionError = null;
+
     public function __construct(Options $options, Verifier $verifier, L1Guard $l1Guard, WidgetRenderer $renderer)
     {
         $this->options  = $options;
@@ -66,13 +69,18 @@ final class Comments
     /**
      * Validate comment submission.
      *
-     * @param array<string, mixed>      $commentData
+     * @param mixed                     $commentData
      * @param array<string, mixed>|null $postData
-     * @return array<string, mixed>
+     * @return mixed
      */
-    public function verifyComment(array $commentData, ?array $postData = null, ?string $remoteIp = null): array
+    public function verifyComment($commentData, ?array $postData = null, ?string $remoteIp = null)
     {
         $this->forceHoldCurrentComment = false;
+        $this->restRejectionError      = null;
+
+        if (!is_array($commentData)) {
+            return $commentData;
+        }
 
         if ($this->shouldSkipCurrentUser()) {
             return $commentData;
@@ -83,16 +91,36 @@ final class Comments
         if ($type !== '' && $type !== 'comment') {
             return $commentData;
         }
-        if (function_exists('is_admin') && is_admin() && !(function_exists('wp_doing_ajax') && wp_doing_ajax())) {
+
+        $isAdmin     = function_exists('is_admin') && is_admin();
+        $isDoingAjax = function_exists('wp_doing_ajax') && wp_doing_ajax();
+        if ($isAdmin && !$isDoingAjax) {
             return $commentData;
         }
 
-        $post    = $postData !== null ? $postData : $_POST;
+        $post = $postData !== null ? $postData : $_POST;
+
+        // Exempt authenticated moderators using wp-admin Quick Reply (admin-ajax.php action=replyto-comment).
+        if (
+            $isAdmin
+            && $isDoingAjax
+            && self::resolveRequestAction($post) === 'replyto-comment'
+            && function_exists('current_user_can')
+            && current_user_can('moderate_comments')
+        ) {
+            return $commentData;
+        }
+
+        $isRest = defined('REST_REQUEST') && REST_REQUEST;
+        if ($isRest && function_exists('current_user_can') && current_user_can('moderate_comments')) {
+            return $commentData;
+        }
+
         $context = ['action' => self::ACTION_COMMENT];
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
         if (!$gate['passed']) {
-            $this->rejectComment('人机校验未通过，请返回页面重新提交评论。');
+            $this->rejectComment('人机校验未通过，请返回页面重新提交评论。', 'wordyeah_l1_blocked', $isRest);
             return $commentData;
         }
 
@@ -105,9 +133,12 @@ final class Comments
 
         if (!$outcome['allowed']) {
             if (isset($outcome['error']) && is_wp_error($outcome['error'])) {
-                $this->rejectComment($outcome['error']->get_error_message());
+                $code = method_exists($outcome['error'], 'get_error_code')
+                    ? ((string) $outcome['error']->get_error_code() ?: 'wordyeah_captcha_agent_denied')
+                    : 'wordyeah_captcha_agent_denied';
+                $this->rejectComment($outcome['error']->get_error_message(), $code, $isRest);
             } else {
-                $this->rejectComment('请完成人机验证后再发表评论。');
+                $this->rejectComment('请完成人机验证后再发表评论。', 'wordyeah_captcha_failed', $isRest);
             }
             return $commentData;
         }
@@ -120,14 +151,21 @@ final class Comments
     }
 
     /**
-     * Force degraded comments into pending/hold (0) without discarding content.
+     * Force degraded comments into pending/hold (0) without discarding content,
+     * or return a structured WP_Error for rejected REST API comment requests.
      *
      * @param int|string|\WP_Error $approved
-     * @param array<string, mixed> $commentData
+     * @param mixed                $commentData
      * @return int|string|\WP_Error
      */
-    public function filterApprovedStatus($approved, array $commentData = [])
+    public function filterApprovedStatus($approved, $commentData = [])
     {
+        if ($this->restRejectionError instanceof \WP_Error) {
+            $err                      = $this->restRejectionError;
+            $this->restRejectionError = null;
+            return $err;
+        }
+
         if ($this->forceHoldCurrentComment) {
             $this->forceHoldCurrentComment = false;
             return 0;
@@ -150,8 +188,28 @@ final class Comments
         return function_exists('current_user_can') && current_user_can('manage_options');
     }
 
-    private function rejectComment(string $message): void
+    /**
+     * @param array<string, mixed> $post
+     */
+    private static function resolveRequestAction(array $post): string
     {
+        if (isset($post['action']) && is_scalar($post['action'])) {
+            return trim((string) $post['action']);
+        }
+        if (isset($_REQUEST['action']) && is_scalar($_REQUEST['action'])) {
+            return trim((string) $_REQUEST['action']);
+        }
+
+        return '';
+    }
+
+    private function rejectComment(string $message, string $code = 'wordyeah_captcha_failed', bool $isRest = false): void
+    {
+        if ($isRest) {
+            $this->restRejectionError = new \WP_Error($code, $message, ['status' => 403]);
+            return;
+        }
+
         if (function_exists('wp_die')) {
             wp_die(
                 $message,

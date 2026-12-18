@@ -66,43 +66,63 @@ final class ContactForm7
      */
     public function renderFormTag($tag = null): string
     {
-        return $this->renderer->render(self::ACTION_SUBMIT, self::ACTION_SUBMIT);
+        $fieldName = 'wordyeah_token';
+        if (is_object($tag) && isset($tag->name) && is_string($tag->name) && trim($tag->name) !== '') {
+            $fieldName = trim($tag->name);
+        } elseif (is_array($tag) && isset($tag['name']) && is_string($tag['name']) && trim($tag['name']) !== '') {
+            $fieldName = trim($tag['name']);
+        }
+
+        return self::wrapControl($this->renderer->render(self::ACTION_SUBMIT, self::ACTION_SUBMIT), $fieldName);
     }
 
     /**
      * Auto-inject widget before submit button if [wordyeah_captcha] was not manually placed.
+     *
+     * @param mixed $elements
      */
-    public function injectIntoForm(string $elements): string
+    public function injectIntoForm($elements): string
     {
-        if (strpos($elements, 'wy-captcha-root') !== false) {
-            return $elements;
+        $html = is_string($elements) ? $elements : (is_scalar($elements) ? (string) $elements : '');
+        if (strpos($html, 'wy-captcha-root') !== false) {
+            return $html;
         }
 
-        $widget = $this->renderer->render(self::ACTION_SUBMIT, self::ACTION_SUBMIT);
-        if (preg_match('/<input[^>]+type=["\']submit["\'][^>]*>/i', $elements) === 1) {
-            return (string) preg_replace('/(<input[^>]+type=["\']submit["\'][^>]*>)/i', $widget . '$1', $elements, 1);
+        $widget  = self::wrapControl($this->renderer->render(self::ACTION_SUBMIT, self::ACTION_SUBMIT), 'wordyeah_token');
+        $pattern = '/(?:<input[^>]+type=["\']submit["\'][^>]*>|<button[^>]+type=["\']submit["\'][^>]*>)/i';
+        if (preg_match($pattern, $html) === 1) {
+            $replaced = preg_replace_callback(
+                $pattern,
+                static function (array $matches) use ($widget): string {
+                    return $widget . $matches[0];
+                },
+                $html,
+                1
+            );
+            return is_string($replaced) ? $replaced : ($html . $widget);
         }
 
-        return $elements . $widget;
+        return $html . $widget;
     }
 
     /**
      * Validate CF7 submission (fail-closed).
      *
-     * @param object                    $result WPCF7_Validation instance
-     * @param array<int, mixed>         $tags
+     * @param mixed                     $result WPCF7_Validation instance
+     * @param mixed                     $tags
      * @param array<string, mixed>|null $postData
-     * @return object
+     * @return mixed
      */
-    public function validateSubmission($result, array $tags = [], ?array $postData = null, ?string $remoteIp = null)
+    public function validateSubmission($result, $tags = [], ?array $postData = null, ?string $remoteIp = null)
     {
         $post    = $postData !== null ? $postData : $_POST;
         $context = ['action' => self::ACTION_SUBMIT];
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
+        $target  = self::resolveInvalidationTarget($tags);
 
         if (!$gate['passed']) {
             if (is_object($result) && method_exists($result, 'invalidate')) {
-                $result->invalidate('', '人机校验未通过，请刷新页面后重试。');
+                $result->invalidate($target, '人机校验未通过，请刷新页面后重试。');
             }
             return $result;
         }
@@ -118,10 +138,58 @@ final class ContactForm7
                 $msg = isset($outcome['error']) && is_wp_error($outcome['error'])
                     ? $outcome['error']->get_error_message()
                     : '请完成人机验证后再提交表单。';
-                $result->invalidate('', $msg);
+                $result->invalidate($target, $msg);
             }
         }
 
         return $result;
+    }
+
+    private static function wrapControl(string $widgetHtml, string $fieldName): string
+    {
+        $safeName = preg_replace('/[^a-zA-Z0-9_-]/', '', $fieldName);
+        if (!is_string($safeName) || $safeName === '') {
+            $safeName = 'wordyeah_token';
+        }
+        $escaped = function_exists('esc_attr') ? esc_attr($safeName) : htmlspecialchars($safeName, ENT_QUOTES, 'UTF-8');
+
+        return '<span class="wpcf7-form-control-wrap" data-name="' . $escaped . '">' . $widgetHtml . '</span>';
+    }
+
+    /**
+     * Resolve a valid non-empty CF7 form tag target for WPCF7_Validation::invalidate().
+     *
+     * Passing an empty string causes WPCF7_Validation::invalidate() to return early
+     * without recording an invalid field; passing an explicit tag array guarantees
+     * invalidation even when the widget was auto-injected without a template tag.
+     *
+     * @param mixed $tags
+     * @return mixed
+     */
+    private static function resolveInvalidationTarget($tags)
+    {
+        if (is_array($tags)) {
+            foreach ($tags as $tag) {
+                if (is_object($tag)) {
+                    $name = isset($tag->name) && is_string($tag->name) ? trim($tag->name) : '';
+                    $type = isset($tag->basetype) && is_string($tag->basetype)
+                        ? $tag->basetype
+                        : (isset($tag->type) && is_string($tag->type) ? $tag->type : '');
+                    if ($type === 'wordyeah_captcha' && $name !== '') {
+                        return $tag;
+                    }
+                } elseif (is_array($tag)) {
+                    $name = isset($tag['name']) && is_string($tag['name']) ? trim($tag['name']) : '';
+                    $type = isset($tag['basetype']) && is_string($tag['basetype'])
+                        ? $tag['basetype']
+                        : (isset($tag['type']) && is_string($tag['type']) ? $tag['type'] : '');
+                    if ($type === 'wordyeah_captcha' && $name !== '') {
+                        return ['type' => 'wordyeah_captcha', 'name' => $name];
+                    }
+                }
+            }
+        }
+
+        return ['type' => 'wordyeah_captcha', 'name' => 'wordyeah_token'];
     }
 }

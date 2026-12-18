@@ -30,6 +30,12 @@ final class CoreAuth
     /** @var WidgetRenderer */
     private $renderer;
 
+    /** @var bool */
+    private static $loginVerifiedInRequest = false;
+
+    /** @var bool */
+    private static $appPasswordAuthenticated = false;
+
     public function __construct(Options $options, Verifier $verifier, L1Guard $l1Guard, WidgetRenderer $renderer)
     {
         $this->options  = $options;
@@ -44,6 +50,7 @@ final class CoreAuth
 
         if (!empty($settings['enable_login'])) {
             add_action('login_form', [$this, 'renderLoginWidget']);
+            add_action('application_password_did_authenticate', [$this, 'markApplicationPasswordAuthenticated'], 10, 2);
             add_filter('authenticate', [$this, 'verifyLogin'], 30, 3);
         }
 
@@ -73,26 +80,77 @@ final class CoreAuth
         echo $this->renderer->render(self::ACTION_LOSTPASSWORD, self::ACTION_LOSTPASSWORD);
     }
 
+    public static function markLoginVerifiedForRequest(): void
+    {
+        self::$loginVerifiedInRequest = true;
+    }
+
+    public static function consumeLoginVerifiedForRequest(): bool
+    {
+        if (!self::$loginVerifiedInRequest) {
+            return false;
+        }
+
+        self::$loginVerifiedInRequest = false;
+        return true;
+    }
+
+    public static function resetRequestState(): void
+    {
+        self::$loginVerifiedInRequest   = false;
+        self::$appPasswordAuthenticated = false;
+    }
+
+    /**
+     * Record that WordPress authenticated the current request via an Application Password.
+     *
+     * @param mixed $user
+     * @param mixed $item
+     */
+    public function markApplicationPasswordAuthenticated($user = null, $item = null): void
+    {
+        self::$appPasswordAuthenticated = true;
+    }
+
     /**
      * Validate captcha on WordPress login form POST.
      *
      * @param mixed                     $user
+     * @param mixed                     $username
+     * @param mixed                     $password
      * @param array<string, mixed>|null $postData
      * @return mixed
      */
-    public function verifyLogin($user, string $username = '', string $password = '', ?array $postData = null, ?string $remoteIp = null)
+    public function verifyLogin($user, $username = '', $password = '', ?array $postData = null, ?string $remoteIp = null)
     {
         if (is_wp_error($user)) {
+            self::resetRequestState();
             return $user;
         }
+
+        // Skip WP-CLI, XML-RPC, REST API, and verified Application Password non-interactive auth flows.
+        if (
+            (defined('WP_CLI') && WP_CLI)
+            || (defined('XMLRPC_REQUEST') && XMLRPC_REQUEST)
+            || (defined('REST_REQUEST') && REST_REQUEST)
+        ) {
+            return $user;
+        }
+
+        if (self::$appPasswordAuthenticated) {
+            self::$appPasswordAuthenticated = false;
+            return $user;
+        }
+
+        $usernameStr = is_scalar($username) ? (string) $username : '';
+        $passwordStr = is_scalar($password) ? (string) $password : '';
 
         $post = $postData !== null ? $postData : $_POST;
-        if (empty($post) || ($username === '' && $password === '')) {
+        if (empty($post) || ($usernameStr === '' && $passwordStr === '')) {
             return $user;
         }
 
-        // Skip XML-RPC and REST API non-form auth flows.
-        if ((defined('XMLRPC_REQUEST') && XMLRPC_REQUEST) || (defined('REST_REQUEST') && REST_REQUEST)) {
+        if (self::consumeLoginVerifiedForRequest()) {
             return $user;
         }
 
@@ -122,12 +180,18 @@ final class CoreAuth
     /**
      * Validate captcha on WordPress registration (fail-closed).
      *
-     * @param \WP_Error                 $errors
+     * @param mixed                     $errors
+     * @param mixed                     $sanitizedLogin
+     * @param mixed                     $userEmail
      * @param array<string, mixed>|null $postData
-     * @return \WP_Error
+     * @return mixed
      */
-    public function verifyRegistration($errors, string $sanitizedLogin = '', string $userEmail = '', ?array $postData = null, ?string $remoteIp = null)
+    public function verifyRegistration($errors, $sanitizedLogin = '', $userEmail = '', ?array $postData = null, ?string $remoteIp = null)
     {
+        if (!($errors instanceof \WP_Error)) {
+            return $errors;
+        }
+
         $post    = $postData !== null ? $postData : $_POST;
         $context = ['action' => self::ACTION_REGISTER];
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
@@ -158,16 +222,16 @@ final class CoreAuth
     /**
      * Validate captcha on WordPress lost password form (fail-closed).
      *
-     * @param \WP_Error                 $errors
-     * @param array<string, mixed>|null $postData
+     * @param mixed      $errors
+     * @param mixed      $postData Accepts explicit test POST array; ignores non-array WP hook args (e.g. WP_User|false).
      */
-    public function verifyLostPassword($errors, ?array $postData = null, ?string $remoteIp = null): void
+    public function verifyLostPassword($errors, $postData = null, ?string $remoteIp = null): void
     {
         if (!($errors instanceof \WP_Error)) {
             return;
         }
 
-        $post    = $postData !== null ? $postData : $_POST;
+        $post    = is_array($postData) ? $postData : $_POST;
         $context = ['action' => self::ACTION_LOSTPASSWORD];
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
