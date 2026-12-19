@@ -4,7 +4,7 @@ Tags: captcha, anti-spam, proof-of-work, turnstile, woocommerce
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.2.2
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,6 +58,11 @@ Yes. You may define `WORDYEAH_CAPTCHA_MODE`, `WORDYEAH_CAPTCHA_SITEKEY`, `WORDYE
 Use the `wordyeah_captcha_script_nonce` filter to return the active request nonce string.
 
 == Changelog ==
+
+= 0.3.0 =
+* Added built-in Akismet-class WordYeah Anti-Spam integration (`src/Integrations/AntiSpam.php`, `src/AntiSpamClient.php`, `src/AntiSpamPrivacy.php`) supporting WordPress comments, Contact Form 7, WPForms, and WooCommerce reviews via `https://api.wordyeah.com/v1/antispam/check`.
+* Enforced L0 zero-raw-text privacy by default (with selectable L0/L1/L2 tiers in Settings > WordYeah Captcha), local HMAC-SHA256 /24 IP & email hashing, and strict `fail-open` degradation to moderation hold so legitimate comments are never lost.
+* Added bidirectional `spam` / `ham` feedback hooks (`spam_comment`, `unspam_comment`, `transition_comment_status`) reporting site moderator corrections back to the WordYeah cross-site reputation engine.
 
 = 0.2.2 =
 * Security: Fail closed when verification token is missing while upstream is healthy (preventing empty-token bypass under default fail-open login settings).

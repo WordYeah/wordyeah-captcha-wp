@@ -908,15 +908,15 @@ assertTrue(
     'wordyeah_captcha_allow_verified_agent=false blocks agent, suppresses verified_agent action, and returns explicit WP_Error'
 );
 
-// 7f. Version sync check (0.2.2)
+// 7f. Version sync check (0.3.0)
 $pluginMain = (string) file_get_contents(dirname(__DIR__) . '/wordyeah-captcha.php');
 $readmeTxt  = (string) file_get_contents(dirname(__DIR__) . '/readme.txt');
 assertTrue(
-    strpos($pluginMain, "Version:           0.2.2") !== false
-    && strpos($pluginMain, "define('WORDYEAH_CAPTCHA_VERSION', '0.2.2');") !== false
-    && strpos($readmeTxt, 'Stable tag: 0.2.2') !== false
-    && strpos($readmeTxt, '= 0.2.2 =') !== false,
-    'Plugin header, WORDYEAH_CAPTCHA_VERSION constant, and readme.txt synced to 0.2.2'
+    strpos($pluginMain, "Version:           0.3.0") !== false
+    && strpos($pluginMain, "define('WORDYEAH_CAPTCHA_VERSION', '0.3.0');") !== false
+    && strpos($readmeTxt, 'Stable tag: 0.3.0') !== false
+    && strpos($readmeTxt, '= 0.3.0 =') !== false,
+    'Plugin header, WORDYEAH_CAPTCHA_VERSION constant, and readme.txt synced to 0.3.0'
 );
 
 // ---------------------------------------------------------------------------

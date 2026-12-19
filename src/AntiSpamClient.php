@@ -216,7 +216,7 @@ final class AntiSpamClient
             return ['transport_error' => true, 'status' => 0, 'json' => null];
         }
 
-        $version = defined('WORDYEAH_CAPTCHA_VERSION') ? (string) WORDYEAH_CAPTCHA_VERSION : '0.2.2';
+        $version = defined('WORDYEAH_CAPTCHA_VERSION') ? (string) WORDYEAH_CAPTCHA_VERSION : '0.3.0';
         $headers = [
             'Content-Type' => 'application/json; charset=utf-8',
             'Accept'       => 'application/json',
