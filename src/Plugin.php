@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WordYeah\Captcha;
 
 use WordYeah\Captcha\Admin\SettingsPage;
+use WordYeah\Captcha\Integrations\AntiSpam;
 use WordYeah\Captcha\Integrations\Comments;
 use WordYeah\Captcha\Integrations\ContactForm7;
 use WordYeah\Captcha\Integrations\CoreAuth;
@@ -34,12 +35,16 @@ final class Plugin
     /** @var WidgetRenderer */
     private $renderer;
 
+    /** @var AntiSpamClient */
+    private $antiSpamClient;
+
     private function __construct()
     {
-        $this->options  = new Options();
-        $this->l1Guard  = new L1Guard($this->options);
-        $this->verifier = new Verifier($this->options);
-        $this->renderer = new WidgetRenderer($this->options, $this->l1Guard);
+        $this->options        = new Options();
+        $this->l1Guard        = new L1Guard($this->options);
+        $this->verifier       = new Verifier($this->options);
+        $this->renderer       = new WidgetRenderer($this->options, $this->l1Guard);
+        $this->antiSpamClient = new AntiSpamClient($this->options);
     }
 
     public static function instance(): self
@@ -60,6 +65,7 @@ final class Plugin
 
         (new CoreAuth($this->options, $this->verifier, $this->l1Guard, $this->renderer))->register();
         (new Comments($this->options, $this->verifier, $this->l1Guard, $this->renderer))->register();
+        (new AntiSpam($this->options, $this->antiSpamClient, $this->verifier, $this->l1Guard))->register();
         (new WooCommerce($this->options, $this->verifier, $this->l1Guard, $this->renderer))->register();
         (new ContactForm7($this->options, $this->verifier, $this->l1Guard, $this->renderer))->register();
         (new WPForms($this->options, $this->verifier, $this->l1Guard, $this->renderer))->register();
@@ -87,5 +93,10 @@ final class Plugin
     public function renderer(): WidgetRenderer
     {
         return $this->renderer;
+    }
+
+    public function antiSpamClient(): AntiSpamClient
+    {
+        return $this->antiSpamClient;
     }
 }

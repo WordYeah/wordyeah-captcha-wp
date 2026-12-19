@@ -150,53 +150,65 @@ final class Verifier
         $expectedAction = self::resolveExpectedAction($context);
         $bypassCircuit  = !empty($context['bypass_circuit_open']);
 
-        $provider      = $mode;
-        $principalType = '';
-        $agentId       = '';
-        $authMethod    = '';
-        $resolvedAct   = $expectedAction;
-        $wpError       = null;
+        $provider        = $mode;
+        $captchaProvider = $mode;
+        $solveMs         = null;
+        $principalType   = '';
+        $agentId         = '';
+        $authMethod      = '';
+        $resolvedAct     = $expectedAction;
+        $wpError         = null;
 
         if ($mode === Options::MODE_WORDYEAH) {
-            $detail        = $this->verifyWordYeahDetailed($wyToken, $remoteIp, $context);
-            $result        = (string) $detail['result'];
-            $principalType = (string) $detail['principal_type'];
-            $agentId       = (string) $detail['agent_id'];
-            $authMethod    = (string) $detail['auth_method'];
-            $resolvedAct   = (string) $detail['action'];
-            $wpError       = $detail['error'];
+            $detail          = $this->verifyWordYeahDetailed($wyToken, $remoteIp, $context);
+            $result          = (string) $detail['result'];
+            $captchaProvider = (string) ($detail['captcha_provider'] ?? $provider);
+            $solveMs         = $detail['solve_ms'] ?? null;
+            $principalType   = (string) $detail['principal_type'];
+            $agentId         = (string) $detail['agent_id'];
+            $authMethod      = (string) $detail['auth_method'];
+            $resolvedAct     = (string) $detail['action'];
+            $wpError         = $detail['error'];
         } elseif ($mode === Options::MODE_DUAL) {
             if ($wyToken !== '') {
-                $provider      = Options::MODE_WORDYEAH;
-                $detail        = $this->verifyWordYeahDetailed($wyToken, $remoteIp, $context);
-                $result        = (string) $detail['result'];
-                $principalType = (string) $detail['principal_type'];
-                $agentId       = (string) $detail['agent_id'];
-                $authMethod    = (string) $detail['auth_method'];
-                $resolvedAct   = (string) $detail['action'];
-                $wpError       = $detail['error'];
+                $provider        = Options::MODE_WORDYEAH;
+                $detail          = $this->verifyWordYeahDetailed($wyToken, $remoteIp, $context);
+                $result          = (string) $detail['result'];
+                $captchaProvider = (string) ($detail['captcha_provider'] ?? $provider);
+                $solveMs         = $detail['solve_ms'] ?? null;
+                $principalType   = (string) $detail['principal_type'];
+                $agentId         = (string) $detail['agent_id'];
+                $authMethod      = (string) $detail['auth_method'];
+                $resolvedAct     = (string) $detail['action'];
+                $wpError         = $detail['error'];
             } elseif ($tsToken !== '') {
-                $provider = Options::MODE_TURNSTILE;
-                $result   = $this->verifyTurnstile($tsToken, $remoteIp);
+                $provider        = Options::MODE_TURNSTILE;
+                $captchaProvider = Options::MODE_TURNSTILE;
+                $result          = $this->verifyTurnstile($tsToken, $remoteIp);
             } elseif ($agentHeaders['has_agent_auth']) {
-                $provider      = Options::MODE_WORDYEAH;
-                $detail        = $this->verifyWordYeahDetailed('', $remoteIp, $context);
-                $result        = (string) $detail['result'];
-                $principalType = (string) $detail['principal_type'];
-                $agentId       = (string) $detail['agent_id'];
-                $authMethod    = (string) $detail['auth_method'];
-                $resolvedAct   = (string) $detail['action'];
-                $wpError       = $detail['error'];
+                $provider        = Options::MODE_WORDYEAH;
+                $detail          = $this->verifyWordYeahDetailed('', $remoteIp, $context);
+                $result          = (string) $detail['result'];
+                $captchaProvider = (string) ($detail['captcha_provider'] ?? $provider);
+                $solveMs         = $detail['solve_ms'] ?? null;
+                $principalType   = (string) $detail['principal_type'];
+                $agentId         = (string) $detail['agent_id'];
+                $authMethod      = (string) $detail['auth_method'];
+                $resolvedAct     = (string) $detail['action'];
+                $wpError         = $detail['error'];
             } elseif (!$bypassCircuit && $this->isCircuitOpen()) {
-                $provider = Options::MODE_WORDYEAH;
-                $result   = self::RESULT_CIRCUIT_OPEN;
+                $provider        = Options::MODE_WORDYEAH;
+                $captchaProvider = Options::MODE_WORDYEAH;
+                $result          = self::RESULT_CIRCUIT_OPEN;
             } else {
-                $provider = Options::MODE_DUAL;
-                $result   = self::RESULT_MISSING;
+                $provider        = Options::MODE_DUAL;
+                $captchaProvider = Options::MODE_DUAL;
+                $result          = self::RESULT_MISSING;
             }
         } else {
-            $provider = Options::MODE_TURNSTILE;
-            $result   = $this->verifyTurnstile($tsToken, $remoteIp);
+            $provider        = Options::MODE_TURNSTILE;
+            $captchaProvider = Options::MODE_TURNSTILE;
+            $result          = $this->verifyTurnstile($tsToken, $remoteIp);
         }
 
         $allowMissingDegrade = (!$bypassCircuit && $this->isCircuitOpen()) || !empty($context['degraded_mode']);
@@ -216,15 +228,17 @@ final class Verifier
         }
 
         $outcome = [
-            'allowed'        => $allowed,
-            'result'         => $result,
-            'provider'       => $provider,
-            'degraded'       => $degraded,
-            'principal_type' => $principalType,
-            'agent_id'       => $agentId,
-            'auth_method'    => $authMethod,
-            'action'         => $resolvedAct,
-            'error'          => $wpError,
+            'allowed'          => $allowed,
+            'result'           => $result,
+            'provider'         => $provider,
+            'captcha_provider' => $captchaProvider,
+            'solve_ms'         => $solveMs,
+            'degraded'         => $degraded,
+            'principal_type'   => $principalType,
+            'agent_id'         => $agentId,
+            'auth_method'      => $authMethod,
+            'action'           => $resolvedAct,
+            'error'            => $wpError,
         ];
 
         $this->lastVerification = $outcome;
@@ -332,6 +346,11 @@ final class Verifier
     public function getLastVerification(): ?array
     {
         return $this->lastVerification;
+    }
+
+    public function clearLastVerification(): void
+    {
+        $this->lastVerification = null;
     }
 
     public static function allows(string $result, bool $failOpen, bool $circuitOpen = false): bool
@@ -597,16 +616,18 @@ final class Verifier
         $bypassCircuit  = !empty($context['bypass_circuit_open']);
 
         $base = [
-            'allowed'        => false,
-            'success'        => false,
-            'result'         => self::RESULT_UNAVAILABLE,
-            'provider'       => Options::MODE_WORDYEAH,
-            'degraded'       => false,
-            'principal_type' => '',
-            'agent_id'       => '',
-            'auth_method'    => '',
-            'action'         => $expectedAction,
-            'error'          => null,
+            'allowed'          => false,
+            'success'          => false,
+            'result'           => self::RESULT_UNAVAILABLE,
+            'provider'         => Options::MODE_WORDYEAH,
+            'captcha_provider' => Options::MODE_WORDYEAH,
+            'solve_ms'         => self::extractTokenTookMs($token),
+            'degraded'         => false,
+            'principal_type'   => '',
+            'agent_id'         => '',
+            'auth_method'      => '',
+            'action'           => $expectedAction,
+            'error'            => null,
         ];
 
         if (!$bypassCircuit && $this->isCircuitOpen()) {
@@ -694,6 +715,18 @@ final class Verifier
         $bodyAction = isset($body['action']) && is_scalar($body['action'])
             ? self::sanitizeAction((string) $body['action'])
             : '';
+        $bodyProvider = isset($body['provider']) && is_scalar($body['provider'])
+            ? self::sanitizeAction((string) $body['provider'])
+            : '';
+
+        if ($bodyProvider !== '') {
+            $base['captcha_provider'] = $bodyProvider;
+        }
+        if (isset($body['solve_ms']) && is_numeric($body['solve_ms'])) {
+            $base['solve_ms'] = max(0, (int) $body['solve_ms']);
+        } elseif (isset($body['pow_ms']) && is_numeric($body['pow_ms'])) {
+            $base['solve_ms'] = max(0, (int) $body['pow_ms']);
+        }
 
         $base['principal_type'] = $principalType;
         $base['agent_id']       = $agentId;
@@ -770,6 +803,24 @@ final class Verifier
         }
 
         return $base;
+    }
+
+    private static function extractTokenTookMs(string $token): ?int
+    {
+        $clean = trim($token);
+        if ($clean === '' || strlen($clean) > 4096) {
+            return null;
+        }
+        $decoded = base64_decode($clean, true);
+        if (!is_string($decoded) || $decoded === '' || $decoded[0] !== '{') {
+            return null;
+        }
+        $json = json_decode($decoded, true);
+        if (!is_array($json) || !isset($json['took']) || !is_numeric($json['took'])) {
+            return null;
+        }
+        $ms = (int) $json['took'];
+        return ($ms >= 0 && $ms <= 300000) ? $ms : null;
     }
 
     private static function buildAgentDeniedError(): ?\WP_Error

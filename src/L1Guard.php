@@ -139,6 +139,40 @@ final class L1Guard
     }
 
     /**
+     * Extract HMAC-authenticated elapsed render-to-submit milliseconds from POST payload.
+     *
+     * @param array<string, mixed> $postData
+     */
+    public function extractElapsedMs(array $postData, ?int $nowMs = null): ?int
+    {
+        $rawTs  = isset($postData[self::TIMESTAMP_FIELD]) ? trim((string) $postData[self::TIMESTAMP_FIELD]) : '';
+        $rawSig = isset($postData[self::SIGNATURE_FIELD]) ? trim((string) $postData[self::SIGNATURE_FIELD]) : '';
+        if ($rawTs === '' || !ctype_digit($rawTs) || $rawSig === '') {
+            return null;
+        }
+
+        $ctx = isset($postData[self::CONTEXT_FIELD])
+            ? preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $postData[self::CONTEXT_FIELD])
+            : 'default';
+        if ($ctx === '' || $ctx === null) {
+            $ctx = 'default';
+        }
+
+        $tsInt = (int) $rawTs;
+        if (!hash_equals($this->sign($tsInt, $ctx), $rawSig)) {
+            return null;
+        }
+
+        $currentMs = $nowMs !== null ? $nowMs : (int) round(microtime(true) * 1000);
+        $elapsedMs = $currentMs - $tsInt;
+        if ($elapsedMs < 0 || $elapsedMs > self::MAX_AGE_MS) {
+            return null;
+        }
+
+        return $elapsedMs;
+    }
+
+    /**
      * Compute HMAC-SHA256 signature for render timestamp and context.
      */
     public function sign(int $timestampMs, string $context): string

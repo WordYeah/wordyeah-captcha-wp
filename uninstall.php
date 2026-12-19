@@ -18,6 +18,8 @@ $cleanupSite = static function (): void {
     if (function_exists('delete_transient')) {
         delete_transient('wy_cb_fails');
         delete_transient('wy_cb_open');
+        delete_transient('wy_as_cb_fails');
+        delete_transient('wy_as_cb_open');
     }
 
     global $wpdb;
@@ -62,6 +64,8 @@ if (function_exists('is_multisite') && is_multisite()) {
     if (function_exists('delete_site_transient')) {
         delete_site_transient('wy_cb_fails');
         delete_site_transient('wy_cb_open');
+        delete_site_transient('wy_as_cb_fails');
+        delete_site_transient('wy_as_cb_open');
     }
 } else {
     $cleanupSite();

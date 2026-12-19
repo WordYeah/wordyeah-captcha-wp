@@ -1337,5 +1337,18 @@ assertTrue(
 
 resetEnv();
 
+// ---------------------------------------------------------------------------
+// 9. Phase 2-C Anti-Spam & Bidirectional spam/ham Feedback Suite
+// ---------------------------------------------------------------------------
+echo "9. Phase 2-C Anti-Spam & Bidirectional Feedback Suite\n";
+$asCmd  = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/test-antispam.php');
+$asCode = 0;
+$asLines = [];
+exec($asCmd, $asLines, $asCode);
+assertTrue(
+    $asCode === 0,
+    'Phase 2-C standalone test-antispam.php suite passes cleanly'
+);
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

@@ -8,6 +8,7 @@ use WordYeah\Captcha\Options;
 use WordYeah\Captcha\Verifier;
 
 require_once __DIR__ . '/SettingsDiagnosticsTrait.php';
+require_once __DIR__ . '/SettingsAntiSpamTrait.php';
 
 /**
  * WenPai-style 400-weight 4-tab Admin Settings Console with progressive disclosure,
@@ -16,6 +17,7 @@ require_once __DIR__ . '/SettingsDiagnosticsTrait.php';
 final class SettingsPage
 {
     use SettingsDiagnosticsTrait;
+    use SettingsAntiSpamTrait;
 
     public const MENU_SLUG        = 'wordyeah-captcha';
     public const AJAX_TEST_ACTION = 'wordyeah_captcha_test_connection';
@@ -298,6 +300,8 @@ final class SettingsPage
         echo '</div>';
         echo '</div>';
         echo '</section>';
+
+        $this->renderAntiSpamSection($s);
 
         echo '<section class="wy-section">';
         echo '<h2 class="wy-section-title">第三方表单插件</h2>';

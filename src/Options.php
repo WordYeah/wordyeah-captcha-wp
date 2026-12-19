@@ -16,6 +16,11 @@ final class Options
     public const MODE_DUAL      = 'dual';
     public const MODE_TURNSTILE = 'turnstile';
 
+    public const PRIVACY_L0   = 'L0';
+    public const PRIVACY_L1   = 'L1';
+    public const REVIEW_HOLD  = 'hold';
+    public const REVIEW_ALLOW = 'allow';
+
     public const PRIMARY_ORIGIN  = 'https://captcha.wenpai.net';
     public const FALLBACK_ORIGIN = 'https://captcha.wuyan.org';
 
@@ -54,10 +59,25 @@ final class Options
             'enable_l1_timing'      => true,
             'l1_min_submit_ms'      => 800,
             'brand_label'           => '无言验证',
-            'accent_color'          => '',
-            'border_radius'         => '',
-            'local_fallback_js'     => true,
+            'accent_color'              => '',
+            'border_radius'             => '',
+            'local_fallback_js'         => true,
+            'antispam_enabled'          => false,
+            'antispam_endpoint'         => '',
+            'antispam_api_key'          => '',
+            'antispam_privacy_mode'     => self::PRIVACY_L0,
+            'antispam_action_on_review' => self::REVIEW_HOLD,
         ];
+    }
+
+    public static function normalizePrivacyMode(string $raw): string
+    {
+        return strtoupper(trim($raw)) === self::PRIVACY_L1 ? self::PRIVACY_L1 : self::PRIVACY_L0;
+    }
+
+    public static function normalizeReviewAction(string $raw): string
+    {
+        return strtolower(trim($raw)) === self::REVIEW_ALLOW ? self::REVIEW_ALLOW : self::REVIEW_HOLD;
     }
 
     public static function normalizeMode(string $raw): string
@@ -92,8 +112,11 @@ final class Options
             'wordyeah_issue_url'  => 'WORDYEAH_CAPTCHA_ISSUE_URL',
             'fallback_endpoint'   => 'WORDYEAH_CAPTCHA_FALLBACK_ENDPOINT',
             'wordyeah_verify_url' => 'WORDYEAH_CAPTCHA_VERIFY_URL',
-            'turnstile_sitekey'   => 'WORDYEAH_TURNSTILE_SITEKEY',
-            'turnstile_secret'    => 'WORDYEAH_TURNSTILE_SECRET',
+            'turnstile_sitekey'     => 'WORDYEAH_TURNSTILE_SITEKEY',
+            'turnstile_secret'      => 'WORDYEAH_TURNSTILE_SECRET',
+            'antispam_endpoint'     => 'WORDYEAH_ANTISPAM_ENDPOINT',
+            'antispam_api_key'      => 'WORDYEAH_ANTISPAM_API_KEY',
+            'antispam_privacy_mode' => 'WORDYEAH_ANTISPAM_PRIVACY_MODE',
         ];
 
         foreach ($constantMap as $key => $constName) {
@@ -105,7 +128,13 @@ final class Options
             }
         }
 
-        $merged['mode'] = self::normalizeMode((string) $merged['mode']);
+        if (defined('WORDYEAH_ANTISPAM_ENABLED')) {
+            $merged['antispam_enabled'] = self::toBool(constant('WORDYEAH_ANTISPAM_ENABLED'));
+        }
+
+        $merged['mode']                      = self::normalizeMode((string) $merged['mode']);
+        $merged['antispam_privacy_mode']     = self::normalizePrivacyMode((string) $merged['antispam_privacy_mode']);
+        $merged['antispam_action_on_review'] = self::normalizeReviewAction((string) $merged['antispam_action_on_review']);
 
         return $merged;
     }
@@ -176,6 +205,7 @@ final class Options
         $secretKeys = [
             'wordyeah_secret'  => 'clear_wordyeah_secret',
             'turnstile_secret' => 'clear_turnstile_secret',
+            'antispam_api_key' => 'clear_antispam_api_key',
         ];
         foreach ($secretKeys as $key => $clearFlag) {
             if (!empty($input[$clearFlag])) {
@@ -207,6 +237,18 @@ final class Options
             $clean['wordyeah_verify_url'] = $url !== '' ? $url : self::DEFAULT_VERIFY_URL;
         }
 
+        if (array_key_exists('antispam_endpoint', $input)) {
+            $clean['antispam_endpoint'] = rtrim(self::cleanEndpoint((string) $input['antispam_endpoint'], false), '/');
+        }
+
+        if (array_key_exists('antispam_privacy_mode', $input)) {
+            $clean['antispam_privacy_mode'] = self::normalizePrivacyMode((string) $input['antispam_privacy_mode']);
+        }
+
+        if (array_key_exists('antispam_action_on_review', $input)) {
+            $clean['antispam_action_on_review'] = self::normalizeReviewAction((string) $input['antispam_action_on_review']);
+        }
+
         if (array_key_exists('dual_timeout_ms', $input)) {
             $clean['dual_timeout_ms'] = max(1000, min(15000, (int) $input['dual_timeout_ms']));
         }
@@ -219,7 +261,7 @@ final class Options
             'fail_open_login', 'enable_login', 'enable_register', 'enable_lostpassword',
             'enable_comments', 'comments_skip_admins', 'comments_degrade_hold',
             'enable_woocommerce', 'enable_cf7', 'enable_wpforms',
-            'enable_l1_honeypot', 'enable_l1_timing', 'local_fallback_js',
+            'enable_l1_honeypot', 'enable_l1_timing', 'local_fallback_js', 'antispam_enabled',
         ];
         foreach ($boolKeys as $key) {
             if (array_key_exists($key, $input)) {
