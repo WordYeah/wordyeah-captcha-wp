@@ -1,4 +1,4 @@
-# WordYeah Captcha for WordPress (无言验证 WordPress 插件)
+# WordYeah Captcha for WordPress (无言核验 WordPress 插件)
 
 Open-source, self-hosted, privacy-first Proof-of-Work CAPTCHA plugin for WordPress, WooCommerce, Contact Form 7, and WPForms.
 

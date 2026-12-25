@@ -27,7 +27,7 @@ trait SettingsAntiSpamTrait
 
         echo '<section id="wy-section-antispam" class="wy-section">';
         echo '<h2 class="wy-section-title">无言反垃圾（实验/社区联防）</h2>';
-        echo '<p class="wy-section-note">默认关闭，不改变现有评论流程；开启后联动无言验证信号执行实时反垃圾，超时 1.5 秒自动放行</p>';
+        echo '<p class="wy-section-note">默认关闭，不改变现有评论流程；开启后联动无言核验信号执行实时反垃圾，超时 1.5 秒自动放行</p>';
 
         $this->toggleRow(
             'antispam_enabled',

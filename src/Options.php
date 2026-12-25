@@ -58,7 +58,7 @@ final class Options
             'enable_l1_honeypot'    => true,
             'enable_l1_timing'      => true,
             'l1_min_submit_ms'      => 800,
-            'brand_label'           => '无言验证',
+            'brand_label'           => '无言核验',
             'accent_color'              => '',
             'border_radius'             => '',
             'local_fallback_js'         => true,

@@ -2,7 +2,7 @@
 
 ## 1. 定位与技术栈
 
-`wordyeah-captcha-wp`（仓库 `wordyeah/wordyeah-captcha-wp`，插件版本 `0.1.2`）是无言验证（WordYeah Captcha）的 WordPress 官方客户端插件，为 WordPress 原生认证、评论、WooCommerce、Contact Form 7 与 WPForms 提供隐私优先、可自托管的 Proof-of-Work（PoW）人机验证，并支持与 Cloudflare Turnstile 组成双引擎回退。
+`wordyeah-captcha-wp`（仓库 `wordyeah/wordyeah-captcha-wp`，插件版本 `0.1.2`）是无言核验（WordYeah Captcha）的 WordPress 官方客户端插件，为 WordPress 原生认证、评论、WooCommerce、Contact Form 7 与 WPForms 提供隐私优先、可自托管的 Proof-of-Work（PoW）人机验证，并支持与 Cloudflare Turnstile 组成双引擎回退。
 
 核心运行环境与技术栈：
 
@@ -24,9 +24,9 @@
 | `src/Plugin.php` | 91 | 单例装配根：初始化 `Options`、`L1Guard`、`Verifier`、`WidgetRenderer`，挂载 5 个集成与后台页 |
 | `src/Options.php` | 273 | 配置仓储与清洗：管理 `wordyeah_captcha_settings` 选项、三种验证模式（`wordyeah`、`dual`、`turnstile`）及默认接口路径 |
 | `src/L1Guard.php` | 157 | 零外部请求 L1 本地防护：隐藏蜜罐字段 `wy_hp_website`、渲染时间戳 `wy_render_ts` 与 HMAC 签名 `wy_render_sig`（24 小时有效） |
-| `src/Verifier.php` | 290 | 服务端核验器：调用无言验证或 Turnstile `siteverify`（超时 3 秒），使用 `wy_tok_` 前缀 Transient（300 秒 TTL）拦截重放 |
+| `src/Verifier.php` | 290 | 服务端核验器：调用无言核验或 Turnstile `siteverify`（超时 3 秒），使用 `wy_tok_` 前缀 Transient（300 秒 TTL）拦截重放 |
 | `src/WidgetRenderer.php` | 243 | 前端组件渲染与资源入队：输出挑战容器、L1 隐藏字段与按需加载的 Turnstile 显式脚本 |
-| `src/HealthCheck.php` | 145 | 上游连通性探针（超时 3 秒）：检测无言验证端点可达性与配置合法性 |
+| `src/HealthCheck.php` | 145 | 上游连通性探针（超时 3 秒）：检测无言核验端点可达性与配置合法性 |
 | `src/Stats.php` | 140 | 近 7 天滚动统计聚合（`wordyeah_captcha_stats_7d`）：按天统计通过、拒绝、蜜罐/极速拦截与超时降级 |
 
 ### 2.2 后台控制台与表单集成层
@@ -67,7 +67,7 @@
 
 1. **表单渲染阶段**：对应 Integration 调用 `src/WidgetRenderer.php` 输出 PoW 挑战容器，同时嵌入 `src/L1Guard.php` 生成的蜜罐字段（`wy_hp_website`）、时间戳（`wy_render_ts`）、上下文标识（`wy_render_ctx`）与基于 `wp_salt()` 的 HMAC 签名（`wy_render_sig`）。
 2. **本地 L1 拦截阶段**：用户提交后先由 `src/L1Guard.php` 校验蜜罐是否被填充、提交耗时是否异常或签名是否过期（超过 24 小时），命中则直接拦截并计入统计，不消耗上游接口。
-3. **远端核验与防重放阶段**：通过 L1 后交由 `src/Verifier.php` 检查防重放 Transient（`wy_tok_` 前缀，300 秒 TTL），随后在 3 秒超时限制内向无言验证端点（默认 `/_challenge/issue` 与 `/_challenge/widget.js`）或 Turnstile `siteverify` 发起校验。
+3. **远端核验与防重放阶段**：通过 L1 后交由 `src/Verifier.php` 检查防重放 Transient（`wy_tok_` 前缀，300 秒 TTL），随后在 3 秒超时限制内向无言核验端点（默认 `/_challenge/issue` 与 `/_challenge/widget.js`）或 Turnstile `siteverify` 发起校验。
 4. **核验结果状态码（`src/Verifier.php`）**：
    - `pass`：上游核验通过，写入短期防重放 Transient 并放行表单提交。
    - `fail`：挑战未通过或签名无效，拦截提交并计入 `rejected`。

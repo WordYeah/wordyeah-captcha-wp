@@ -212,12 +212,12 @@ final class SettingsPage
         echo '<div id="wy-dual-timeout-wrap" class="wy-field wy-field-inline"' . ($showTimeout ? '' : ' hidden') . '>'
             . '<label for="wy-dual-timeout">双模降级超时（毫秒）</label>'
             . '<input id="wy-dual-timeout" type="number" min="1000" max="15000" step="100" name="' . esc_attr($k) . '[dual_timeout_ms]" value="' . esc_attr((string) $s['dual_timeout_ms']) . '" />'
-            . '<p class="wy-field-desc">Turnstile 超过该时长未响应时自动切至无言验证</p>'
+            . '<p class="wy-field-desc">Turnstile 超过该时长未响应时自动切至无言核验</p>'
             . '</div>';
         echo '</section>';
 
         echo '<section id="wy-section-wordyeah" class="wy-section"' . ($showWordYeah ? '' : ' hidden') . '>';
-        echo '<h2 class="wy-section-title">无言验证配置</h2>';
+        echo '<h2 class="wy-section-title">无言核验配置</h2>';
         echo '<div class="wy-grid">';
         $this->textField('wordyeah_sitekey', 'Site Key', (string) $s['wordyeah_sitekey'], 'wy_site_...');
         echo '<div class="wy-field">'
