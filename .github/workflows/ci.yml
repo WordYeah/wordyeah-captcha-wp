@@ -8,10 +8,12 @@ on:
 
 jobs:
   php-tests-and-package:
-    runs-on: ubuntu-latest
+    runs-on: linux-arm64
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          github-server-url: https://feicode.com
 
       - name: Lint all PHP files
         run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
