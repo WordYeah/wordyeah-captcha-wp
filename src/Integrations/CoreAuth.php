@@ -67,16 +67,40 @@ final class CoreAuth
 
     public function renderLoginWidget(): void
     {
+        if (Options::isBypassed()) {
+            return;
+        }
+        if (!$this->options->isConfigured()) {
+            echo $this->renderer->renderAdminUnconfiguredNotice();
+            return;
+        }
+
         echo $this->renderer->render(self::ACTION_LOGIN, self::ACTION_LOGIN);
     }
 
     public function renderRegisterWidget(): void
     {
+        if (Options::isBypassed()) {
+            return;
+        }
+        if (!$this->options->isConfigured()) {
+            echo $this->renderer->renderAdminUnconfiguredNotice();
+            return;
+        }
+
         echo $this->renderer->render(self::ACTION_REGISTER, self::ACTION_REGISTER);
     }
 
     public function renderLostPasswordWidget(): void
     {
+        if (Options::isBypassed()) {
+            return;
+        }
+        if (!$this->options->isConfigured()) {
+            echo $this->renderer->renderAdminUnconfiguredNotice();
+            return;
+        }
+
         echo $this->renderer->render(self::ACTION_LOSTPASSWORD, self::ACTION_LOSTPASSWORD);
     }
 
@@ -128,6 +152,10 @@ final class CoreAuth
             return $user;
         }
 
+        if (Options::isBypassed() || !$this->options->isConfigured()) {
+            return $user;
+        }
+
         // Skip WP-CLI, XML-RPC, REST API, and verified Application Password non-interactive auth flows.
         if (
             (defined('WP_CLI') && WP_CLI)
@@ -157,7 +185,7 @@ final class CoreAuth
         $context = ['action' => self::ACTION_LOGIN];
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
         if (!$gate['passed']) {
-            return new \WP_Error('wordyeah_l1_blocked', '人机校验未通过，请刷新页面后重试。');
+            return new \WP_Error('wordyeah_l1_blocked', __('人机校验未通过，请刷新页面后重试。', 'wordyeah-captcha'));
         }
 
         $failOpen = $gate['force_live_verify'] ? false : !empty($this->options->get('fail_open_login', true));
@@ -171,14 +199,14 @@ final class CoreAuth
             if (isset($outcome['error']) && is_wp_error($outcome['error'])) {
                 return $outcome['error'];
             }
-            return new \WP_Error('wordyeah_captcha_failed', '请先完成人机验证后再登录。');
+            return new \WP_Error('wordyeah_captcha_failed', __('请先完成人机验证后再登录。', 'wordyeah-captcha'));
         }
 
         return $user;
     }
 
     /**
-     * Validate captcha on WordPress registration (fail-closed).
+     * Validate captcha on WordPress registration (fail-closed when configured).
      *
      * @param mixed                     $errors
      * @param mixed                     $sanitizedLogin
@@ -192,12 +220,16 @@ final class CoreAuth
             return $errors;
         }
 
+        if (Options::isBypassed() || !$this->options->isConfigured()) {
+            return $errors;
+        }
+
         $post    = $postData !== null ? $postData : $_POST;
         $context = ['action' => self::ACTION_REGISTER];
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
         if (!$gate['passed']) {
-            $errors->add('wordyeah_l1_blocked', '<strong>错误：</strong>人机校验未通过，请刷新页面后重试。');
+            $errors->add('wordyeah_l1_blocked', '<strong>' . __('错误：', 'wordyeah-captcha') . '</strong>' . __('人机校验未通过，请刷新页面后重试。', 'wordyeah-captcha'));
             return $errors;
         }
 
@@ -210,9 +242,9 @@ final class CoreAuth
         if (!$outcome['allowed']) {
             if (isset($outcome['error']) && is_wp_error($outcome['error'])) {
                 $code = self::extractErrorCode($outcome['error'], 'wordyeah_captcha_agent_denied');
-                $errors->add($code, '<strong>错误：</strong>' . $outcome['error']->get_error_message());
+                $errors->add($code, '<strong>' . __('错误：', 'wordyeah-captcha') . '</strong>' . $outcome['error']->get_error_message());
             } else {
-                $errors->add('wordyeah_captcha_failed', '<strong>错误：</strong>请完成人机验证后再提交注册。');
+                $errors->add('wordyeah_captcha_failed', '<strong>' . __('错误：', 'wordyeah-captcha') . '</strong>' . __('请完成人机验证后再提交注册。', 'wordyeah-captcha'));
             }
         }
 
@@ -220,14 +252,18 @@ final class CoreAuth
     }
 
     /**
-     * Validate captcha on WordPress lost password form (fail-closed).
+     * Validate captcha on WordPress lost password form (fail-closed when configured).
      *
-     * @param mixed      $errors
-     * @param mixed      $postData Accepts explicit test POST array; ignores non-array WP hook args (e.g. WP_User|false).
+     * @param mixed $errors
+     * @param mixed $postData Accepts explicit test POST array; ignores non-array WP hook args (e.g. WP_User|false).
      */
     public function verifyLostPassword($errors, $postData = null, ?string $remoteIp = null): void
     {
         if (!($errors instanceof \WP_Error)) {
+            return;
+        }
+
+        if (Options::isBypassed() || !$this->options->isConfigured()) {
             return;
         }
 
@@ -236,7 +272,7 @@ final class CoreAuth
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
         if (!$gate['passed']) {
-            $errors->add('wordyeah_l1_blocked', '<strong>错误：</strong>人机校验未通过，请刷新页面后重试。');
+            $errors->add('wordyeah_l1_blocked', '<strong>' . __('错误：', 'wordyeah-captcha') . '</strong>' . __('人机校验未通过，请刷新页面后重试。', 'wordyeah-captcha'));
             return;
         }
 
@@ -249,9 +285,9 @@ final class CoreAuth
         if (!$outcome['allowed']) {
             if (isset($outcome['error']) && is_wp_error($outcome['error'])) {
                 $code = self::extractErrorCode($outcome['error'], 'wordyeah_captcha_agent_denied');
-                $errors->add($code, '<strong>错误：</strong>' . $outcome['error']->get_error_message());
+                $errors->add($code, '<strong>' . __('错误：', 'wordyeah-captcha') . '</strong>' . $outcome['error']->get_error_message());
             } else {
-                $errors->add('wordyeah_captcha_failed', '<strong>错误：</strong>请完成人机验证后再重置密码。');
+                $errors->add('wordyeah_captcha_failed', '<strong>' . __('错误：', 'wordyeah-captcha') . '</strong>' . __('请完成人机验证后再重置密码。', 'wordyeah-captcha'));
             }
         }
     }

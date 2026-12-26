@@ -55,6 +55,62 @@ final class AntiSpam
         add_action('comment_post', [$this, 'persistPendingCommentMeta'], 10, 2);
         add_action('transition_comment_status', [$this, 'onTransitionCommentStatus'], 10, 3);
         add_action('wp_set_comment_status', [$this, 'onSetCommentStatus'], 10, 2);
+
+        if (function_exists('is_admin') && is_admin()) {
+            add_filter('comment_text', [$this, 'appendAdminReasonBadge'], 99, 2);
+        }
+    }
+
+    /**
+     * Display concise Anti-Spam decision badge and reasons inside wp-admin Comments list.
+     *
+     * @param mixed $commentText
+     * @param mixed $comment
+     */
+    public function appendAdminReasonBadge($commentText, $comment = null): string
+    {
+        $text = is_string($commentText) ? $commentText : '';
+        if (
+            !function_exists('is_admin') || !is_admin()
+            || !function_exists('current_user_can') || !current_user_can('moderate_comments')
+            || !function_exists('get_comment_meta')
+        ) {
+            return $text;
+        }
+
+        if (function_exists('get_current_screen')) {
+            $screen = get_current_screen();
+            if (is_object($screen) && isset($screen->id) && (string) $screen->id !== 'edit-comments') {
+                return $text;
+            }
+        }
+
+        $data      = self::extractCommentArray($comment);
+        $commentId = isset($data['comment_ID']) ? (int) $data['comment_ID'] : 0;
+        if ($commentId <= 0) {
+            return $text;
+        }
+
+        $decision = strtolower(trim((string) get_comment_meta($commentId, self::META_DECISION, true)));
+        if ($decision !== AntiSpamClient::DECISION_SPAM && $decision !== AntiSpamClient::DECISION_REVIEW) {
+            return $text;
+        }
+
+        $reasons  = trim((string) get_comment_meta($commentId, self::META_REASONS, true));
+        $isSpam   = $decision === AntiSpamClient::DECISION_SPAM;
+        $cls      = $isSpam ? 'wy-antispam-badge is-spam' : 'wy-antispam-badge is-review';
+        $label    = $isSpam
+            ? __('无言反垃圾：判定为垃圾', 'wordyeah-captcha')
+            : __('无言反垃圾：建议人工复核', 'wordyeah-captcha');
+        $escLabel = function_exists('esc_html') ? esc_html($label) : htmlspecialchars($label, ENT_QUOTES, 'UTF-8');
+        $escReas  = function_exists('esc_html') ? esc_html($reasons) : htmlspecialchars($reasons, ENT_QUOTES, 'UTF-8');
+
+        $badge = '<p class="wy-antispam-note">'
+            . '<span class="' . $cls . '">' . $escLabel . '</span>'
+            . ($escReas !== '' ? ' <span class="wy-antispam-reason">' . $escReas . '</span>' : '')
+            . '</p>';
+
+        return $text . $badge;
     }
 
     public function renderTimingFields(): void
@@ -106,7 +162,9 @@ final class AntiSpam
 
         $reasonsText = !empty($verdict['reasons'])
             ? implode('；', $verdict['reasons'])
-            : ($verdict['decision'] === AntiSpamClient::DECISION_SPAM ? '命中反垃圾拦截策略' : '命中反垃圾待复核策略');
+            : ($verdict['decision'] === AntiSpamClient::DECISION_SPAM
+                ? __('命中反垃圾拦截策略', 'wordyeah-captcha')
+                : __('命中反垃圾待复核策略', 'wordyeah-captcha'));
 
         $this->pendingMeta = [
             'decision'   => $verdict['decision'],

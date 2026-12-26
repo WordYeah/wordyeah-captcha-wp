@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace WordYeah\Captcha\Admin;
 
+use WordYeah\Captcha\AntiSpamClient;
 use WordYeah\Captcha\Options;
 
 /**
- * Diagnostics tab rendering, 7-day SVG chart, and reusable form field helpers for SettingsPage.
+ * Diagnostics tab rendering, 7-day SVG chart, emergency bypass guide,
+ * and reusable constant-lock-aware form field helpers for SettingsPage.
  */
 trait SettingsDiagnosticsTrait
 {
     private function renderDiagnosticsTab(): void
     {
-        $stats = $this->options->getStats7d();
-        $nonce = wp_create_nonce(self::NONCE_ACTION);
-        $ajax  = admin_url('admin-ajax.php');
+        $stats    = $this->options->getStats7d();
+        $settings = $this->options->all();
+        $hasData  = !empty($stats['has_data']);
 
         $t        = $stats['totals'];
         $verified = (int) ($t['verified'] ?? 0);
@@ -23,34 +25,76 @@ trait SettingsDiagnosticsTrait
         $degraded = (int) ($t['degraded'] ?? 0);
         $total    = $verified + $blocked + $degraded;
 
-        echo '<div class="wy-summary-strip" aria-label="近 7 天核心统计">';
-        echo $this->summaryItem('总核验', $total, '近 7 天累计');
-        echo $this->summaryItem('已通过', $verified, $total > 0 ? sprintf('通过率 %.1f%%', ($verified / $total) * 100) : '暂无记录');
-        echo $this->summaryItem('已拦截', $blocked, '含蜜罐与极速拦截');
-        echo $this->summaryItem('超时降级', $degraded, '上游不可达回退');
+        $passSub = $total > 0
+            /* translators: %s: pass percentage formatted to 1 decimal place */
+            ? sprintf(__('通过率 %.1f%%', 'wordyeah-captcha'), ($verified / $total) * 100)
+            : __('暂无记录', 'wordyeah-captcha');
+
+        echo '<div class="wy-summary-strip" aria-label="' . esc_attr__('近 7 天核心统计', 'wordyeah-captcha') . '">';
+        echo $this->summaryItem(__('总核验', 'wordyeah-captcha'), $hasData ? (string) $total : '—', __('近 7 天累计', 'wordyeah-captcha'), !$hasData);
+        echo $this->summaryItem(__('已通过', 'wordyeah-captcha'), $hasData ? (string) $verified : '—', $passSub, !$hasData);
+        echo $this->summaryItem(__('已拦截', 'wordyeah-captcha'), $hasData ? (string) $blocked : '—', __('含蜜罐与极速拦截', 'wordyeah-captcha'), !$hasData);
+        echo $this->summaryItem(__('超时降级', 'wordyeah-captcha'), $hasData ? (string) $degraded : '—', __('上游不可达回退', 'wordyeah-captcha'), !$hasData);
         echo '</div>';
+
+        $captchaCircuitOpen  = $this->verifier->isCircuitOpen();
+        $antiSpamEnabled     = !empty($settings['antispam_enabled']);
+        $antiSpamCircuitOpen = $antiSpamEnabled
+            && function_exists('get_transient')
+            && get_transient(AntiSpamClient::CIRCUIT_OPEN_KEY) !== false;
 
         echo '<div class="wy-card">';
         echo '<div class="wy-section-head">'
-            . '<h2 class="wy-section-title">接口连通检测</h2>'
-            . '<button type="button" class="wy-btn wy-btn-secondary" id="wy-run-check">测试接口连通</button>'
+            . '<h2 class="wy-section-title">' . esc_html__('接口连通检测', 'wordyeah-captcha') . '</h2>'
+            . '<button type="button" class="wy-btn wy-btn-secondary" id="wy-run-check">' . esc_html__('测试接口连通', 'wordyeah-captcha') . '</button>'
             . '</div>';
-        echo '<p class="wy-section-note">实时探测当前模式下的签发与校验接口，不在浏览器中暴露密钥</p>';
+        echo '<p class="wy-section-note">'
+            . esc_html__('实时探测当前模式下的签发、校验及已启用的反垃圾接口，不在浏览器中暴露密钥。', 'wordyeah-captcha')
+            . '</p>';
+
+        echo '<div class="wy-cb-strip">';
+        echo '<span class="wy-cb-pill ' . ($captchaCircuitOpen ? 'is-open' : 'is-closed') . '">'
+            . esc_html($captchaCircuitOpen
+                ? __('人机验证熔断保护中（约 60 秒后自动恢复）', 'wordyeah-captcha')
+                : __('人机验证熔断状态：正常', 'wordyeah-captcha'))
+            . '</span>';
+        if ($antiSpamEnabled) {
+            echo '<span class="wy-cb-pill ' . ($antiSpamCircuitOpen ? 'is-open' : 'is-closed') . '">'
+                . esc_html($antiSpamCircuitOpen
+                    ? __('反垃圾熔断保护中（约 30 秒后自动恢复）', 'wordyeah-captcha')
+                    : __('反垃圾熔断状态：正常', 'wordyeah-captcha'))
+                . '</span>';
+        }
+        echo '</div>';
+
         echo '<div id="wy-check-output" class="wy-check-output" aria-live="polite"></div>';
         echo '</div>';
 
         echo '<div class="wy-card">';
         echo '<div class="wy-section-head">'
-            . '<h2 class="wy-section-title">近 7 天验证趋势</h2>'
-            . '<button type="button" class="wy-btn wy-btn-ghost" id="wy-reset-stats">清空计数</button>'
+            . '<h2 class="wy-section-title">' . esc_html__('近 7 天验证趋势', 'wordyeah-captcha') . '</h2>'
+            . '<button type="button" class="wy-btn wy-btn-ghost" id="wy-reset-stats">' . esc_html__('清空计数', 'wordyeah-captcha') . '</button>'
             . '</div>';
 
-        if (!$stats['has_data']) {
-            echo '<p class="wy-empty">近 7 天暂无校验记录，受保护表单收到提交后将按日自动统计。</p>';
+        echo '<div id="wy-reset-confirm" class="wy-inline-confirm" hidden role="region" aria-label="' . esc_attr__('确认清空统计', 'wordyeah-captcha') . '">'
+            . '<span class="wy-inline-confirm-text">' . esc_html__('确认清空近 7 天所有验证统计记录？清空后无法恢复。', 'wordyeah-captcha') . '</span>'
+            . '<span class="wy-inline-confirm-actions">'
+            . '<button type="button" class="wy-btn wy-btn-danger" id="wy-reset-confirm-yes">' . esc_html__('确认清空', 'wordyeah-captcha') . '</button>'
+            . '<button type="button" class="wy-btn wy-btn-secondary" id="wy-reset-confirm-cancel">' . esc_html__('取消', 'wordyeah-captcha') . '</button>'
+            . '</span>'
+            . '</div>';
+        echo '<div id="wy-reset-status" class="wy-inline-status" aria-live="polite"></div>';
+
+        if (!$hasData) {
+            echo '<p class="wy-empty">' . esc_html__('近 7 天暂无校验记录，受保护表单收到提交后将按日自动统计。', 'wordyeah-captcha') . '</p>';
         } else {
             echo $this->renderStatsSvg($stats['days']);
             echo '<div class="wy-table-wrap"><table class="wy-stat-table"><thead><tr>'
-                . '<th>日期</th><th>总核验</th><th>已通过</th><th>已拦截</th><th>超时降级</th>'
+                . '<th>' . esc_html__('日期', 'wordyeah-captcha') . '</th>'
+                . '<th>' . esc_html__('总核验', 'wordyeah-captcha') . '</th>'
+                . '<th>' . esc_html__('已通过', 'wordyeah-captcha') . '</th>'
+                . '<th>' . esc_html__('已拦截', 'wordyeah-captcha') . '</th>'
+                . '<th>' . esc_html__('超时降级', 'wordyeah-captcha') . '</th>'
                 . '</tr></thead><tbody>';
             foreach ($stats['days'] as $day) {
                 $dVerified = (int) $day['verified'];
@@ -69,29 +113,25 @@ trait SettingsDiagnosticsTrait
         }
         echo '</div>';
 
-        echo '<script>(function(){'
-            . 'var ajaxUrl=' . wp_json_encode($ajax) . ',nonce=' . wp_json_encode($nonce) . ';'
-            . 'var btn=document.getElementById("wy-run-check"),out=document.getElementById("wy-check-output");'
-            . 'if(btn){btn.addEventListener("click",function(){btn.disabled=true;out.textContent="检测中...";'
-            . 'var fd=new FormData();fd.append("action",' . wp_json_encode(self::AJAX_TEST_ACTION) . ');fd.append("nonce",nonce);'
-            . 'fetch(ajaxUrl,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(d){'
-            . 'btn.disabled=false;if(!d||!d.success){out.textContent="检测失败";return;}'
-            . 'out.textContent="";var frag=document.createDocumentFragment();'
-            . '(d.data&&Array.isArray(d.data.checks)?d.data.checks:[]).forEach(function(c){'
-            . 'var row=document.createElement("div");row.className="wy-check-row "+(c&&c.ok?"is-ok":"is-err");'
-            . 'var nameEl=document.createElement("span");nameEl.className="wy-check-name";nameEl.textContent=c&&c.name!=null?String(c.name):"";'
-            . 'var msgEl=document.createElement("span");msgEl.textContent=c&&c.message!=null?String(c.message):"";'
-            . 'row.appendChild(nameEl);row.appendChild(msgEl);frag.appendChild(row);'
-            . '});out.appendChild(frag);'
-            . '}).catch(function(){btn.disabled=false;out.textContent="请求异常";});});}'
-            . 'var rst=document.getElementById("wy-reset-stats");'
-            . 'if(rst){rst.addEventListener("click",function(){var fd=new FormData();fd.append("action",' . wp_json_encode(self::AJAX_RESET_STATS) . ');fd.append("nonce",nonce);'
-            . 'fetch(ajaxUrl,{method:"POST",body:fd,credentials:"same-origin"}).then(function(){window.location.reload();});});}'
-            . '})();</script>';
+        echo '<div class="wy-card">';
+        echo '<div class="wy-section-head">'
+            . '<h2 class="wy-section-title">' . esc_html__('应急逃生开关', 'wordyeah-captcha') . '</h2>'
+            . (Options::isBypassed()
+                ? '<span class="wy-cb-pill is-open">' . esc_html__('已启用', 'wordyeah-captcha') . '</span>'
+                : '<span class="wy-cb-pill is-closed">' . esc_html__('未启用', 'wordyeah-captcha') . '</span>')
+            . '</div>';
+        echo '<p class="wy-section-note">'
+            . esc_html__('若因密钥填错或外部网络异常导致无法登录后台，可在站点根目录 wp-config.php 中临时添加以下常量跳过登录与认证表单验证，排查恢复后请及时删除：', 'wordyeah-captcha')
+            . '</p>';
+        echo '<div class="wy-code-row">'
+            . '<span>wp-config.php</span>'
+            . '<code>define( \'WORDYEAH_CAPTCHA_BYPASS\', true );</code>'
+            . '</div>';
+        echo '</div>';
     }
 
     /**
-     * Render a minimal native SVG 7-day stacked bar chart.
+     * Render a minimal native SVG 7-day stacked bar chart (strict CSP safe, zero inline styles).
      *
      * @param array<int, array<string, mixed>> $days
      */
@@ -128,13 +168,12 @@ trait SettingsDiagnosticsTrait
 
         $svg = '<div class="wy-chart-wrap">'
             . '<div class="wy-chart-legend">'
-            . '<span class="wy-legend-item"><span class="wy-legend-dot" style="background:#3858e9"></span>已通过</span>'
-            . '<span class="wy-legend-item"><span class="wy-legend-dot" style="background:#5c6170"></span>已拦截</span>'
-            . '<span class="wy-legend-item"><span class="wy-legend-dot" style="background:#c5c8d4"></span>超时降级</span>'
+            . '<span class="wy-legend-item"><span class="wy-legend-dot wy-legend-verified"></span>' . esc_html__('已通过', 'wordyeah-captcha') . '</span>'
+            . '<span class="wy-legend-item"><span class="wy-legend-dot wy-legend-blocked"></span>' . esc_html__('已拦截', 'wordyeah-captcha') . '</span>'
+            . '<span class="wy-legend-item"><span class="wy-legend-dot wy-legend-degraded"></span>' . esc_html__('超时降级', 'wordyeah-captcha') . '</span>'
             . '</div>'
-            . '<svg class="wy-chart-svg" viewBox="0 0 ' . $width . ' ' . $height . '" role="img" aria-label="近 7 天验证统计柱状图">';
+            . '<svg class="wy-chart-svg" viewBox="0 0 ' . $width . ' ' . $height . '" role="img" aria-label="' . esc_attr__('近 7 天验证统计柱状图', 'wordyeah-captcha') . '">';
 
-        // Subtle horizontal baseline & midpoint gridline
         $midY  = $padTop + (int) round($plotH / 2);
         $baseY = $padTop + $plotH;
         $svg  .= '<line x1="0" y1="' . $midY . '" x2="' . $width . '" y2="' . $midY . '" stroke="#efeff3" stroke-width="1" />'
@@ -150,7 +189,8 @@ trait SettingsDiagnosticsTrait
 
             $cursorY = $baseY;
             $title   = sprintf(
-                '%s：总核验 %d（通过 %d，拦截 %d，降级 %d）',
+                /* translators: 1: date string, 2: total checks, 3: verified count, 4: blocked count, 5: degraded count */
+                __('%1$s：总核验 %2$d（通过 %3$d，拦截 %4$d，降级 %5$d）', 'wordyeah-captcha'),
                 $item['date'],
                 $item['total'],
                 $item['verified'],
@@ -194,12 +234,14 @@ trait SettingsDiagnosticsTrait
         string $placeholder,
         bool $fullWidth = false
     ): void {
-        $name = Options::OPTION_KEY . '[' . $key . ']';
-        $id   = 'wy-f-' . $key;
-        $cls  = $fullWidth ? 'wy-field wy-field-full' : 'wy-field';
+        $name     = Options::OPTION_KEY . '[' . $key . ']';
+        $id       = 'wy-f-' . $key;
+        $lock     = Options::getOverridingConstant($key);
+        $cls      = $fullWidth ? 'wy-field wy-field-full' : 'wy-field';
+        $disabled = $lock !== null ? ' disabled="disabled"' : '';
         echo '<div class="' . esc_attr($cls) . '">'
-            . '<label for="' . esc_attr($id) . '">' . esc_html($label) . '</label>'
-            . '<input id="' . esc_attr($id) . '" type="text" name="' . esc_attr($name) . '" value="' . esc_attr($value) . '" placeholder="' . esc_attr($placeholder) . '" />'
+            . '<label for="' . esc_attr($id) . '">' . esc_html($label) . $this->lockBadge($lock) . '</label>'
+            . '<input id="' . esc_attr($id) . '" type="text" name="' . esc_attr($name) . '" value="' . esc_attr($value) . '" placeholder="' . esc_attr($placeholder) . '"' . $disabled . ' />'
             . '</div>';
     }
 
@@ -210,29 +252,43 @@ trait SettingsDiagnosticsTrait
         bool $checked,
         bool $compact = false
     ): void {
-        $name = Options::OPTION_KEY . '[' . $key . ']';
-        $id   = 'wy-sw-' . $key;
-        $cls  = $compact ? 'wy-toggle-row wy-toggle-row-compact' : 'wy-toggle-row';
-        echo '<div class="' . esc_attr($cls) . '">'
+        $name     = Options::OPTION_KEY . '[' . $key . ']';
+        $id       = 'wy-sw-' . $key;
+        $lock     = Options::getOverridingConstant($key);
+        $cls      = $compact ? 'wy-toggle-row wy-toggle-row-compact' : 'wy-toggle-row';
+        $disabled = $lock !== null ? ' disabled="disabled"' : '';
+        echo '<div class="' . esc_attr($cls . ($lock !== null ? ' is-locked' : '')) . '">'
             . '<div class="wy-toggle-text">'
-            . '<label class="wy-toggle-label" for="' . esc_attr($id) . '">' . esc_html($label) . '</label>';
+            . '<label class="wy-toggle-label" for="' . esc_attr($id) . '">' . esc_html($label) . $this->lockBadge($lock) . '</label>';
         if ($desc !== '') {
             echo '<span class="wy-toggle-desc">' . esc_html($desc) . '</span>';
         }
         echo '</div>'
             . '<label class="wy-switch" for="' . esc_attr($id) . '">'
-            . '<input type="hidden" name="' . esc_attr($name) . '" value="0" />'
-            . '<input id="' . esc_attr($id) . '" class="wy-switch-input" type="checkbox" name="' . esc_attr($name) . '" value="1"' . checked($checked, true, false) . ' />'
+            . ($lock === null ? '<input type="hidden" name="' . esc_attr($name) . '" value="0" />' : '')
+            . '<input id="' . esc_attr($id) . '" class="wy-switch-input" type="checkbox" name="' . esc_attr($name) . '" value="1"' . checked($checked, true, false) . $disabled . ' />'
             . '<span class="wy-switch-track" aria-hidden="true"></span>'
             . '</label>'
             . '</div>';
     }
 
-    private function summaryItem(string $label, int $count, string $sub): string
+    private function lockBadge(?string $constName): string
     {
+        if ($constName === null) {
+            return '';
+        }
+
+        return ' <span class="wy-lock-badge" title="' . esc_attr($constName) . '">'
+            . esc_html__('由 wp-config.php 常量锁定', 'wordyeah-captcha')
+            . '</span>';
+    }
+
+    private function summaryItem(string $label, string $displayValue, string $sub, bool $isEmpty = false): string
+    {
+        $valCls = $isEmpty ? 'wy-summary-val is-empty' : 'wy-summary-val';
         return '<div class="wy-summary-item">'
             . '<span class="wy-summary-label">' . esc_html($label) . '</span>'
-            . '<span class="wy-summary-val">' . $count . '</span>'
+            . '<span class="' . esc_attr($valCls) . '">' . esc_html($displayValue) . '</span>'
             . '<span class="wy-summary-sub">' . esc_html($sub) . '</span>'
             . '</div>';
     }

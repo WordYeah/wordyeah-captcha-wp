@@ -11,7 +11,7 @@ use WordYeah\Captcha\WidgetRenderer;
 
 /**
  * Contact Form 7 integration ([wordyeah_captcha] form tag + auto-injection + validation).
- * Silently no-ops when Contact Form 7 is inactive.
+ * Silently no-ops when Contact Form 7 is inactive or captcha keys are unconfigured.
  */
 final class ContactForm7
 {
@@ -66,6 +66,10 @@ final class ContactForm7
      */
     public function renderFormTag($tag = null): string
     {
+        if (!$this->options->isConfigured()) {
+            return $this->renderer->renderAdminUnconfiguredNotice();
+        }
+
         $fieldName = 'wordyeah_token';
         if (is_object($tag) && isset($tag->name) && is_string($tag->name) && trim($tag->name) !== '') {
             $fieldName = trim($tag->name);
@@ -84,6 +88,11 @@ final class ContactForm7
     public function injectIntoForm($elements): string
     {
         $html = is_string($elements) ? $elements : (is_scalar($elements) ? (string) $elements : '');
+        if (!$this->options->isConfigured()) {
+            $notice = $this->renderer->renderAdminUnconfiguredNotice();
+            return $notice !== '' ? ($html . $notice) : $html;
+        }
+
         if (strpos($html, 'wy-captcha-root') !== false) {
             return $html;
         }
@@ -106,7 +115,7 @@ final class ContactForm7
     }
 
     /**
-     * Validate CF7 submission (fail-closed).
+     * Validate CF7 submission (fail-closed when configured).
      *
      * @param mixed                     $result WPCF7_Validation instance
      * @param mixed                     $tags
@@ -115,6 +124,10 @@ final class ContactForm7
      */
     public function validateSubmission($result, $tags = [], ?array $postData = null, ?string $remoteIp = null)
     {
+        if (!$this->options->isConfigured()) {
+            return $result;
+        }
+
         $post    = $postData !== null ? $postData : $_POST;
         $context = ['action' => self::ACTION_SUBMIT];
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
@@ -122,7 +135,7 @@ final class ContactForm7
 
         if (!$gate['passed']) {
             if (is_object($result) && method_exists($result, 'invalidate')) {
-                $result->invalidate($target, '人机校验未通过，请刷新页面后重试。');
+                $result->invalidate($target, __('人机校验未通过，请刷新页面后重试。', 'wordyeah-captcha'));
             }
             return $result;
         }
@@ -137,7 +150,7 @@ final class ContactForm7
             if (is_object($result) && method_exists($result, 'invalidate')) {
                 $msg = isset($outcome['error']) && is_wp_error($outcome['error'])
                     ? $outcome['error']->get_error_message()
-                    : '请完成人机验证后再提交表单。';
+                    : __('请完成人机验证后再提交表单。', 'wordyeah-captcha');
                 $result->invalidate($target, $msg);
             }
         }
@@ -158,10 +171,6 @@ final class ContactForm7
 
     /**
      * Resolve a valid non-empty CF7 form tag target for WPCF7_Validation::invalidate().
-     *
-     * Passing an empty string causes WPCF7_Validation::invalidate() to return early
-     * without recording an invalid field; passing an explicit tag array guarantees
-     * invalidation even when the widget was auto-injected without a template tag.
      *
      * @param mixed $tags
      * @return mixed

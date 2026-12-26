@@ -10,8 +10,8 @@ use WordYeah\Captcha\Verifier;
 use WordYeah\Captcha\WidgetRenderer;
 
 /**
- * WooCommerce Login, Registration, and Checkout integration.
- * Silently no-ops when WooCommerce is inactive.
+ * WooCommerce Login, Registration, Lost Password, and Checkout integration.
+ * Silently no-ops when WooCommerce is inactive or captcha keys are unconfigured.
  */
 final class WooCommerce
 {
@@ -65,21 +65,50 @@ final class WooCommerce
 
     public function renderLoginWidget(): void
     {
+        if (Options::isBypassed()) {
+            return;
+        }
+        if (!$this->options->isConfigured()) {
+            echo $this->renderer->renderAdminUnconfiguredNotice();
+            return;
+        }
+
         echo $this->renderer->render(self::ACTION_LOGIN, self::ACTION_LOGIN);
     }
 
     public function renderRegisterWidget(): void
     {
+        if (Options::isBypassed()) {
+            return;
+        }
+        if (!$this->options->isConfigured()) {
+            echo $this->renderer->renderAdminUnconfiguredNotice();
+            return;
+        }
+
         echo $this->renderer->render(self::ACTION_REGISTER, self::ACTION_REGISTER);
     }
 
     public function renderLostPasswordWidget(): void
     {
+        if (Options::isBypassed()) {
+            return;
+        }
+        if (!$this->options->isConfigured()) {
+            echo $this->renderer->renderAdminUnconfiguredNotice();
+            return;
+        }
+
         echo $this->renderer->render(CoreAuth::ACTION_LOSTPASSWORD, CoreAuth::ACTION_LOSTPASSWORD);
     }
 
     public function renderCheckoutWidget(): void
     {
+        if (!$this->options->isConfigured()) {
+            echo $this->renderer->renderAdminUnconfiguredNotice();
+            return;
+        }
+
         echo $this->renderer->render(self::ACTION_CHECKOUT, self::ACTION_CHECKOUT);
     }
 
@@ -98,12 +127,16 @@ final class WooCommerce
             return $validationError;
         }
 
+        if (Options::isBypassed() || !$this->options->isConfigured()) {
+            return $validationError;
+        }
+
         $post    = $postData !== null ? $postData : $_POST;
         $context = ['action' => self::ACTION_LOGIN];
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
         if (!$gate['passed']) {
-            $validationError->add('wordyeah_wc_l1', '人机校验未通过，请刷新页面后重试。');
+            $validationError->add('wordyeah_wc_l1', __('人机校验未通过，请刷新页面后重试。', 'wordyeah-captcha'));
             return $validationError;
         }
 
@@ -118,7 +151,7 @@ final class WooCommerce
             if (isset($outcome['error']) && is_wp_error($outcome['error'])) {
                 $validationError->add(self::extractErrorCode($outcome['error'], 'wordyeah_captcha_agent_denied'), $outcome['error']->get_error_message());
             } else {
-                $validationError->add('wordyeah_wc_login', '请完成人机验证后再登录。');
+                $validationError->add('wordyeah_wc_login', __('请完成人机验证后再登录。', 'wordyeah-captcha'));
             }
         } else {
             CoreAuth::markLoginVerifiedForRequest();
@@ -141,12 +174,16 @@ final class WooCommerce
             return $validationError;
         }
 
+        if (Options::isBypassed() || !$this->options->isConfigured()) {
+            return $validationError;
+        }
+
         $post    = $postData !== null ? $postData : $_POST;
         $context = ['action' => self::ACTION_REGISTER];
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
         if (!$gate['passed']) {
-            $validationError->add('wordyeah_wc_l1', '人机校验未通过，请刷新页面后重试。');
+            $validationError->add('wordyeah_wc_l1', __('人机校验未通过，请刷新页面后重试。', 'wordyeah-captcha'));
             return $validationError;
         }
 
@@ -160,7 +197,7 @@ final class WooCommerce
             if (isset($outcome['error']) && is_wp_error($outcome['error'])) {
                 $validationError->add(self::extractErrorCode($outcome['error'], 'wordyeah_captcha_agent_denied'), $outcome['error']->get_error_message());
             } else {
-                $validationError->add('wordyeah_wc_register', '请完成人机验证后再注册账户。');
+                $validationError->add('wordyeah_wc_register', __('请完成人机验证后再注册账户。', 'wordyeah-captcha'));
             }
         }
 
@@ -168,19 +205,23 @@ final class WooCommerce
     }
 
     /**
-     * Validate WooCommerce checkout submission (fail-closed).
+     * Validate WooCommerce checkout submission (fail-closed when configured).
      *
      * @param array<string, mixed>|null $postData
      */
     public function verifyCheckout(?array $postData = null, ?string $remoteIp = null): bool
     {
+        if (!$this->options->isConfigured()) {
+            return true;
+        }
+
         $post    = $postData !== null ? $postData : $_POST;
         $context = ['action' => self::ACTION_CHECKOUT];
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
         if (!$gate['passed']) {
             if (function_exists('wc_add_notice')) {
-                wc_add_notice('人机校验未通过，请刷新页面后重新下单。', 'error');
+                wc_add_notice(__('人机校验未通过，请刷新页面后重新下单。', 'wordyeah-captcha'), 'error');
             }
             return false;
         }
@@ -195,7 +236,7 @@ final class WooCommerce
             if (function_exists('wc_add_notice')) {
                 $msg = isset($outcome['error']) && is_wp_error($outcome['error'])
                     ? $outcome['error']->get_error_message()
-                    : '请完成人机验证后再提交订单。';
+                    : __('请完成人机验证后再提交订单。', 'wordyeah-captcha');
                 wc_add_notice($msg, 'error');
             }
             return false;

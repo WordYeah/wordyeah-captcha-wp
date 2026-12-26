@@ -6,7 +6,7 @@
 
 declare(strict_types=1);
 
-define('WORDYEAH_CAPTCHA_VERSION', '0.2.1');
+define('WORDYEAH_CAPTCHA_VERSION', '0.3.0');
 
 $GLOBALS['wy_preview_options'] = [];
 
@@ -49,6 +49,21 @@ function esc_url(string $v): string
 function esc_url_raw(string $v): string
 {
     return filter_var($v, FILTER_SANITIZE_URL) ?: '';
+}
+
+function __(string $text, string $domain = 'default'): string
+{
+    return $text;
+}
+
+function esc_html__(string $text, string $domain = 'default'): string
+{
+    return esc_html($text);
+}
+
+function esc_attr__(string $text, string $domain = 'default'): string
+{
+    return esc_attr($text);
 }
 
 function selected($selected, $current = true, bool $display = true): string
@@ -114,6 +129,8 @@ use WordYeah\Captcha\Verifier;
 $rootDir = dirname(__DIR__);
 $cssPath = $rootDir . '/assets/admin.css';
 $css     = is_readable($cssPath) ? (string) file_get_contents($cssPath) : '';
+$jsPath  = $rootDir . '/assets/admin.js';
+$js      = is_readable($jsPath) ? (string) file_get_contents($jsPath) : '';
 
 $GLOBALS['wy_preview_options'][Options::OPTION_KEY] = array_merge(
     Options::defaults(),
@@ -146,11 +163,12 @@ foreach ($tabs as $slug => $label) {
         . "<head>\n"
         . "  <meta charset=\"UTF-8\" />\n"
         . "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n"
-        . "  <title>WordYeah Captcha · " . esc_html($label) . "</title>\n"
+        . "  <title>无言验证 · " . esc_html($label) . "</title>\n"
         . "  <style>\n" . $css . "\n  </style>\n"
         . "</head>\n"
         . "<body class=\"wy-preview-body settings_page_wordyeah-captcha\">\n"
         . $body . "\n"
+        . "  <script>\n" . $js . "\n  </script>\n"
         . "</body>\n"
         . "</html>\n";
 

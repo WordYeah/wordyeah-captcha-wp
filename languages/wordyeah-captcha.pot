@@ -1,0 +1,808 @@
+# Copyright (C) 2026 WordYeah Contributors
+# This file is distributed under the GPLv2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordYeah Captcha 0.3.0\n"
+"Report-Msgid-Bugs-To: https://meta.cyberforums.com/c/wenpai/2\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-26T18:59:51+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: wordyeah-captcha\n"
+
+#. Plugin Name of the plugin
+#: wordyeah-captcha.php
+msgid "WordYeah Captcha"
+msgstr ""
+
+#. Plugin URI of the plugin
+#. Author URI of the plugin
+#: wordyeah-captcha.php
+msgid "https://wordyeah.com"
+msgstr ""
+
+#. Description of the plugin
+#: wordyeah-captcha.php
+msgid "Open-source, self-hosted, privacy-first Proof-of-Work CAPTCHA and opt-in comment anti-spam for WordPress, WooCommerce, Contact Form 7, and WPForms, with optional Cloudflare Turnstile dual fallback."
+msgstr ""
+
+#. Author of the plugin
+#: wordyeah-captcha.php
+msgid "WordYeah Contributors"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:32
+msgid "无言评论反垃圾"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:34
+msgid "默认关闭，不影响现有评论流程；开启后仅作用于 WordPress 原生评论，接口超时 1.5 秒自动放行。"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:39
+msgid "启用评论反垃圾与双向纠偏"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:40
+msgid "提交评论时结合人机验证信号实时判别垃圾，后台标记垃圾或恢复批准时自动回传纠偏"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:49
+msgid "反垃圾服务地址"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:51
+msgid "输入自托管或云端反垃圾服务根地址"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:55
+msgid "服务接口密钥"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:58
+#: src/Admin/SettingsGeneralTrait.php:80
+#: src/Admin/SettingsGeneralTrait.php:112
+msgid "已由 wp-config.php 常量提供"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:59
+#: src/Admin/SettingsGeneralTrait.php:81
+#: src/Admin/SettingsGeneralTrait.php:113
+msgid "已保存，留空保持不变"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:59
+msgid "输入反垃圾服务接口密钥"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:62
+#: src/Admin/SettingsGeneralTrait.php:84
+#: src/Admin/SettingsGeneralTrait.php:116
+msgid "保存时清除已存密钥"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:67
+msgid "隐私保护档位"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:70
+msgid "仅本地摘要（默认，不发送评论正文）"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:73
+msgid "云端脱敏联防（显式开启，远端自动抹除隐私）"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:77
+msgid "「仅本地摘要」在站点本地生成匿名指纹，不发送评论正文、昵称、邮箱与完整 IP；「云端脱敏联防」仅在您手动切换后发送评论正文参与联防，远端入库前自动抹除个人敏感信息。"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:82
+msgid "疑似垃圾处置方式"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:85
+msgid "转入待审队列（推荐，不删评论）"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:88
+msgid "仅记录判定原因（保持默认审核状态）"
+msgstr ""
+
+#: src/Admin/SettingsAntiSpamTrait.php:92
+msgid "疑似垃圾评论不会静默删除；判定原因会显示在后台评论列表中，恢复批准时会自动回传误判纠偏信号。"
+msgstr ""
+
+#. translators: %s: pass percentage formatted to 1 decimal place
+#: src/Admin/SettingsDiagnosticsTrait.php:30
+#, php-format
+msgid "通过率 %.1f%%"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:31
+msgid "暂无记录"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:33
+msgid "近 7 天核心统计"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:34
+#: src/Admin/SettingsDiagnosticsTrait.php:94
+msgid "总核验"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:34
+msgid "近 7 天累计"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:35
+#: src/Admin/SettingsDiagnosticsTrait.php:95
+#: src/Admin/SettingsDiagnosticsTrait.php:171
+msgid "已通过"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:36
+#: src/Admin/SettingsDiagnosticsTrait.php:96
+#: src/Admin/SettingsDiagnosticsTrait.php:172
+msgid "已拦截"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:36
+msgid "含蜜罐与极速拦截"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:37
+#: src/Admin/SettingsDiagnosticsTrait.php:97
+#: src/Admin/SettingsDiagnosticsTrait.php:173
+msgid "超时降级"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:37
+msgid "上游不可达回退"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:48
+msgid "接口连通检测"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:49
+msgid "测试接口连通"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:52
+msgid "实时探测当前模式下的签发、校验及已启用的反垃圾接口，不在浏览器中暴露密钥。"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:58
+msgid "人机验证熔断保护中（约 60 秒后自动恢复）"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:59
+msgid "人机验证熔断状态：正常"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:64
+msgid "反垃圾熔断保护中（约 30 秒后自动恢复）"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:65
+msgid "反垃圾熔断状态：正常"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:75
+msgid "近 7 天验证趋势"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:76
+msgid "清空计数"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:79
+msgid "确认清空统计"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:80
+msgid "确认清空近 7 天所有验证统计记录？清空后无法恢复。"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:82
+msgid "确认清空"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:83
+msgid "取消"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:89
+msgid "近 7 天暂无校验记录，受保护表单收到提交后将按日自动统计。"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:93
+msgid "日期"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:118
+msgid "应急逃生开关"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:120
+msgid "已启用"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:121
+msgid "未启用"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:124
+msgid "若因密钥填错或外部网络异常导致无法登录后台，可在站点根目录 wp-config.php 中临时添加以下常量跳过登录与认证表单验证，排查恢复后请及时删除："
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:175
+msgid "近 7 天验证统计柱状图"
+msgstr ""
+
+#. translators: 1: date string, 2: total checks, 3: verified count, 4: blocked count, 5: degraded count
+#: src/Admin/SettingsDiagnosticsTrait.php:193
+#, php-format
+msgid "%1$s：总核验 %2$d（通过 %3$d，拦截 %4$d，降级 %5$d）"
+msgstr ""
+
+#: src/Admin/SettingsDiagnosticsTrait.php:282
+msgid "由 wp-config.php 常量锁定"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:43
+#: src/Admin/SettingsGeneralTrait.php:45
+msgid "验证模式"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:47
+msgid "无言验证（默认）"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:48
+msgid "双模自动切换"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:49
+msgid "Cloudflare Turnstile"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:63
+msgid "双模降级超时（毫秒）"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:65
+msgid "Turnstile 超过该时长未响应时自动切至无言验证"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:71
+msgid "无言验证配置"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:72
+msgid "获取站点密钥 ↗"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:75
+msgid "站点公钥"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:77
+msgid "服务端密钥"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:81
+msgid "输入无言服务端密钥"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:91
+msgid "自定义节点地址（自托管 / 私有部署）"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:92
+msgid "默认使用无言双活云节点"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:96
+msgid "前端脚本地址"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:97
+msgid "挑战签发地址"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:98
+msgid "备援签发地址（可选）"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:99
+msgid "服务端校验地址"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:105
+msgid "Cloudflare Turnstile 配置"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:107
+msgid "Turnstile 站点公钥"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:109
+msgid "Turnstile 服务端密钥"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:113
+msgid "输入 Turnstile 服务端密钥"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:123
+msgid "容灾与数据保留"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:127
+msgid "登录接口超时放行"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:128
+msgid "校验服务不可达时允许登录通过，注册与找回密码始终拦截"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:133
+msgid "卸载时保留配置与记录"
+msgstr ""
+
+#: src/Admin/SettingsGeneralTrait.php:134
+msgid "默认卸载会清空密钥、7 天统计及评论反垃圾标记；开启后卸载将保留数据"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:66
+msgid "设置"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:74
+#: src/Admin/SettingsPage.php:233
+msgid "无言验证"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:145
+msgid "正在检测接口连通性…"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:146
+msgid "检测失败，请稍后重试。"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:147
+msgid "网络请求异常，请检查后台连接后重试。"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:148
+msgid "正在清空统计…"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:149
+msgid "清空失败，请刷新页面后重试。"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:150
+msgid "当前页面存在未保存的更改，离开后将丢失。"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:172
+msgid "无言验证当前处于应急跳过状态（wp-config.php 已定义 WORDYEAH_CAPTCHA_BYPASS），登录与认证表单暂不拦截。恢复正常后请及时移除该常量。"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:174
+msgid "查看连通与统计"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:181
+msgid "无言验证尚未完成密钥配置，当前已暂停拦截以防止锁死登录。填写站点公钥与服务端密钥后即可生效。"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:183
+msgid "前往配置无言验证"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:191
+#: src/Admin/SettingsPage.php:201
+msgid "权限不足"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:216
+msgid "基础设置"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:217
+msgid "防护范围"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:218
+msgid "外观定制"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:219
+msgid "连通与统计"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:234
+msgid "隐私优先的 WordPress 人机验证与评论反垃圾插件"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:241
+msgid "无言验证设置导航"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:255
+msgid "当前标签页有未保存的更改，切换后会丢失。"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:257
+msgid "放弃更改并切换"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:258
+msgid "留在本页"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:272
+msgid "保存设置"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:277
+msgid "无言验证 · GPLv2+"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:279
+msgid "使用文档"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:280
+msgid "社区支持"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:281
+msgid "源码仓库"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:295
+msgid "当前已启用应急跳过常量（WORDYEAH_CAPTCHA_BYPASS），登录与认证表单暂不拦截。排查完成后请及时从 wp-config.php 移除。"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:302
+msgid "当前验证模式尚未配置完整密钥，插件已自动放行表单以免锁死登录。填写站点公钥与服务端密钥并保存后，防护将立即生效。"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:316
+msgid "WordPress 核心表单"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:318
+msgid "登录表单"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:319
+msgid "注册表单"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:320
+msgid "找回密码"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:321
+msgid "原生评论表单"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:325
+msgid "评论表单附加策略"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:327
+msgid "管理员免校验"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:327
+msgid "已登录管理员发表评论时直接放行"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:328
+msgid "超时转为待审"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:328
+msgid "校验超时时保留评论正文并进入待审队列"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:336
+msgid "第三方表单插件"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:337
+msgid "未安装或未启用的插件将自动跳过"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:339
+msgid "覆盖登录、注册、找回密码与结账表单"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:340
+msgid "支持短代码标签与自动注入"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:341
+msgid "自动保护已发布表单提交"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:347
+msgid "静默行为防护"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:348
+msgid "蜜罐与提交耗时"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:353
+msgid "隐藏蜜罐字段"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:353
+msgid "拦截自动填充隐藏项的脚本提交"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:354
+msgid "提交耗时检测"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:354
+msgid "拦截页面刚加载即提交的极速请求"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:357
+msgid "最短提交耗时（毫秒）"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:370
+msgid "组件外观"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:372
+msgid "主强调色"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:373
+msgid "圆角半径（像素）"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:378
+msgid "脚本加载"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:381
+msgid "启用本地脚本回退"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:382
+msgid "远端脚本加载失败时自动使用插件内置版本"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:389
+msgid "白标与内容安全策略"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:390
+msgid "品牌标识与脚本安全"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:395
+msgid "自定义品牌角标"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:395
+msgid "留空即隐藏品牌标识"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:398
+msgid "内容安全策略脚本令牌过滤器"
+msgstr ""
+
+#: src/HealthCheck.php:58
+msgid "连接超时，请检查服务器外网连通性或防火墙策略"
+msgstr ""
+
+#: src/HealthCheck.php:61
+msgid "域名解析失败，请核对接口地址与服务器 DNS 配置"
+msgstr ""
+
+#: src/HealthCheck.php:64
+msgid "无法连接到目标接口，请确认服务已启动且端口可访问"
+msgstr ""
+
+#: src/HealthCheck.php:67
+msgid "HTTPS 证书校验失败，请检查服务器根证书或目标站点证书"
+msgstr ""
+
+#: src/HealthCheck.php:70
+msgid "网络请求失败，请检查服务器出站网络设置"
+msgstr ""
+
+#: src/HealthCheck.php:79
+msgid "无言挑战签发接口"
+msgstr ""
+
+#: src/HealthCheck.php:86
+msgid "未配置挑战签发地址"
+msgstr ""
+
+#: src/HealthCheck.php:91
+msgid "未配置无言站点公钥"
+msgstr ""
+
+#: src/HealthCheck.php:112
+msgid "挑战签发接口连通正常"
+msgstr ""
+
+#. translators: %d: HTTP status code
+#: src/HealthCheck.php:114
+#: src/HealthCheck.php:159
+#: src/HealthCheck.php:229
+#, php-format
+msgid "接口返回异常状态（HTTP %d）"
+msgstr ""
+
+#: src/HealthCheck.php:124
+msgid "无言服务端校验接口"
+msgstr ""
+
+#: src/HealthCheck.php:128
+msgid "未配置校验地址或服务端密钥"
+msgstr ""
+
+#: src/HealthCheck.php:155
+msgid "无言服务端密钥无效，请核对后重试"
+msgstr ""
+
+#: src/HealthCheck.php:157
+msgid "校验接口响应正常（密钥已验证）"
+msgstr ""
+
+#: src/HealthCheck.php:200
+msgid "Cloudflare Turnstile 校验接口"
+msgstr ""
+
+#: src/HealthCheck.php:203
+msgid "未配置 Turnstile 服务端密钥"
+msgstr ""
+
+#: src/HealthCheck.php:225
+msgid "Turnstile 服务端密钥无效，请核对后重试"
+msgstr ""
+
+#: src/HealthCheck.php:227
+msgid "Turnstile 校验接口连通正常"
+msgstr ""
+
+#: src/HealthCheck.php:241
+msgid "无言反垃圾接口"
+msgstr ""
+
+#: src/HealthCheck.php:244
+msgid "未配置有效的反垃圾服务地址"
+msgstr ""
+
+#. translators: %d: HTTP status code
+#: src/HealthCheck.php:279
+#, php-format
+msgid "反垃圾服务密钥无效或无权限（HTTP %d）"
+msgstr ""
+
+#: src/HealthCheck.php:296
+msgid "反垃圾接口连通正常"
+msgstr ""
+
+#. translators: %d: HTTP status code
+#: src/HealthCheck.php:298
+#, php-format
+msgid "反垃圾接口返回异常（HTTP %d）"
+msgstr ""
+
+#: src/Integrations/AntiSpam.php:103
+msgid "无言反垃圾：判定为垃圾"
+msgstr ""
+
+#: src/Integrations/AntiSpam.php:104
+msgid "无言反垃圾：建议人工复核"
+msgstr ""
+
+#: src/Integrations/AntiSpam.php:166
+msgid "命中反垃圾拦截策略"
+msgstr ""
+
+#: src/Integrations/AntiSpam.php:167
+msgid "命中反垃圾待复核策略"
+msgstr ""
+
+#: src/Integrations/Comments.php:127
+msgid "人机校验未通过，请返回页面重新提交评论。"
+msgstr ""
+
+#: src/Integrations/Comments.php:145
+msgid "请完成人机验证后再发表评论。"
+msgstr ""
+
+#: src/Integrations/Comments.php:220
+msgid "评论校验失败"
+msgstr ""
+
+#: src/Integrations/ContactForm7.php:138
+#: src/Integrations/CoreAuth.php:188
+#: src/Integrations/CoreAuth.php:232
+#: src/Integrations/CoreAuth.php:275
+#: src/Integrations/WooCommerce.php:139
+#: src/Integrations/WooCommerce.php:186
+#: src/Integrations/WPForms.php:94
+msgid "人机校验未通过，请刷新页面后重试。"
+msgstr ""
+
+#: src/Integrations/ContactForm7.php:153
+#: src/Integrations/WPForms.php:107
+msgid "请完成人机验证后再提交表单。"
+msgstr ""
+
+#: src/Integrations/CoreAuth.php:202
+msgid "请先完成人机验证后再登录。"
+msgstr ""
+
+#: src/Integrations/CoreAuth.php:232
+#: src/Integrations/CoreAuth.php:245
+#: src/Integrations/CoreAuth.php:247
+#: src/Integrations/CoreAuth.php:275
+#: src/Integrations/CoreAuth.php:288
+#: src/Integrations/CoreAuth.php:290
+msgid "错误："
+msgstr ""
+
+#: src/Integrations/CoreAuth.php:247
+msgid "请完成人机验证后再提交注册。"
+msgstr ""
+
+#: src/Integrations/CoreAuth.php:290
+msgid "请完成人机验证后再重置密码。"
+msgstr ""
+
+#: src/Integrations/WooCommerce.php:154
+msgid "请完成人机验证后再登录。"
+msgstr ""
+
+#: src/Integrations/WooCommerce.php:200
+msgid "请完成人机验证后再注册账户。"
+msgstr ""
+
+#: src/Integrations/WooCommerce.php:224
+msgid "人机校验未通过，请刷新页面后重新下单。"
+msgstr ""
+
+#: src/Integrations/WooCommerce.php:239
+msgid "请完成人机验证后再提交订单。"
+msgstr ""
+
+#: src/Verifier.php:208
+msgid "人机验证未通过，请重试。"
+msgstr ""
+
+#: src/WidgetRenderer.php:46
+msgid "无言验证尚未配置密钥，当前已暂停拦截以防止锁死登录。"
+msgstr ""
+
+#: src/WidgetRenderer.php:49
+msgid "前往设置填写密钥"
+msgstr ""
+
+#: src/WordYeahVerifyTrait.php:209
+msgid "当前站点策略拒绝该 AI Agent 执行此操作。"
+msgstr ""

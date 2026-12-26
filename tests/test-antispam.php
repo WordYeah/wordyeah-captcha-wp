@@ -45,6 +45,9 @@ function esc_attr(string $v): string { return htmlspecialchars($v, ENT_QUOTES, '
 function esc_html(string $v): string { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }
 function esc_url(string $v): string { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }
 function esc_url_raw(string $v): string { return filter_var($v, FILTER_SANITIZE_URL) ?: ''; }
+function __(string $t, string $d = 'default'): string { return $t; }
+function esc_html__(string $t, string $d = 'default'): string { return esc_html($t); }
+function esc_attr__(string $t, string $d = 'default'): string { return esc_attr($t); }
 function sanitize_key(string $k): string { return preg_replace('/[^a-z0-9_\-]/', '', strtolower($k)) ?? ''; }
 function home_url(string $path = ''): string { return 'https://site.example' . $path; }
 function admin_url(string $path = ''): string { return 'https://site.example/wp-admin/' . ltrim($path, '/'); }
@@ -143,10 +146,12 @@ ob_start();
 $page->renderPage();
 $adminHtml = (string) ob_get_clean();
 check(
-    strpos($adminHtml, '无言反垃圾（实验/社区联防）') !== false
-    && strpos($adminHtml, 'RedactionVault') !== false
+    strpos($adminHtml, '无言评论反垃圾') !== false
+    && strpos($adminHtml, '仅本地摘要') !== false
+    && strpos($adminHtml, '云端脱敏联防') !== false
+    && strpos($adminHtml, 'RedactionVault') === false
     && strpos($adminHtml, 'wyk_live_secret_token_999') === false,
-    'Admin UI renders Anti-Spam section with L0/L1 privacy guidance and zero secret leak in HTML'
+    'Admin UI renders humanized Anti-Spam privacy guidance with zero jargon or secret leak'
 );
 
 echo "2. L0 Zero-Plaintext Outbound Whitelist vs L1 Opt-In Payload\n";
@@ -197,6 +202,7 @@ check(
 echo "3. Joint Captcha Signals & Three-State Verdict Mapping (allow / review / spam)\n";
 resetAsEnv([
     'mode'                      => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'          => 'wy_site_joint',
     'wordyeah_secret'           => 'wy_sec_joint',
     'wordyeah_verify_url'       => 'https://captcha.wenpai.net/v1/siteverify',
     'antispam_enabled'          => true,

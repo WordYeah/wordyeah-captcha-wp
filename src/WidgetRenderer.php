@@ -29,6 +29,33 @@ final class WidgetRenderer
     }
 
     /**
+     * Render a gentle admin-only setup hint when active captcha keys are missing.
+     * Always returns empty string for non-administrators so unauthenticated visitors see nothing.
+     */
+    public function renderAdminUnconfiguredNotice(): string
+    {
+        if (!function_exists('current_user_can') || !current_user_can('manage_options')) {
+            return '';
+        }
+
+        $settingsUrl = function_exists('admin_url')
+            ? admin_url('options-general.php?page=wordyeah-captcha')
+            : '/wp-admin/options-general.php?page=wordyeah-captcha';
+        $safeUrl     = function_exists('esc_url') ? esc_url($settingsUrl) : self::escAttr($settingsUrl);
+        $safeText    = function_exists('esc_html__')
+            ? esc_html__('无言验证尚未配置密钥，当前已暂停拦截以防止锁死登录。', 'wordyeah-captcha')
+            : htmlspecialchars('无言验证尚未配置密钥，当前已暂停拦截以防止锁死登录。', ENT_QUOTES, 'UTF-8');
+        $safeLink    = function_exists('esc_html__')
+            ? esc_html__('前往设置填写密钥', 'wordyeah-captcha')
+            : htmlspecialchars('前往设置填写密钥', ENT_QUOTES, 'UTF-8');
+
+        return '<p class="wy-admin-setup-hint">'
+            . $safeText
+            . ' <a href="' . $safeUrl . '">' . $safeLink . '</a>'
+            . '</p>';
+    }
+
+    /**
      * Render full captcha block for a given form context and semantic action.
      */
     public function render(string $context = 'default', ?string $action = null): string

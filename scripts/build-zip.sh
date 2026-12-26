@@ -24,6 +24,9 @@ done
 
 cp -R "${ROOT_DIR}/src" "${TARGET_DIR}/src"
 cp -R "${ROOT_DIR}/assets" "${TARGET_DIR}/assets"
+if [[ -d "${ROOT_DIR}/languages" ]]; then
+    cp -R "${ROOT_DIR}/languages" "${TARGET_DIR}/languages"
+fi
 
 # Strip any macOS metadata files
 find "${TARGET_DIR}" -name ".DS_Store" -delete

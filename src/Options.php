@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace WordYeah\Captcha;
 
 /**
- * Typed plugin options, sanitization, wp-config overrides, and stats delegation.
+ * Typed plugin options, sanitization, wp-config overrides, active-mode readiness,
+ * coexistence discovery, and stats delegation.
  */
 final class Options
 {
@@ -27,7 +28,24 @@ final class Options
     public const DEFAULT_WIDGET_URL        = 'https://captcha.wenpai.net/v1/public/widget.js';
     public const DEFAULT_ISSUE_URL         = 'https://captcha.wenpai.net/v1/public/challenge/issue';
     public const DEFAULT_FALLBACK_ENDPOINT = 'https://captcha.wuyan.org/v1/public/challenge/issue';
-    public const DEFAULT_VERIFY_URL        = 'https://captcha.wenpai.net/v1/public/challenge/verify';
+    public const DEFAULT_VERIFY_URL        = 'https://captcha.wenpai.net/v1/siteverify';
+
+    /** @var array<string, string> */
+    public const CONSTANT_MAP = [
+        'mode'                  => 'WORDYEAH_CAPTCHA_MODE',
+        'wordyeah_sitekey'      => 'WORDYEAH_CAPTCHA_SITEKEY',
+        'wordyeah_secret'       => 'WORDYEAH_CAPTCHA_SECRET',
+        'wordyeah_widget_url'   => 'WORDYEAH_CAPTCHA_WIDGET_URL',
+        'wordyeah_issue_url'    => 'WORDYEAH_CAPTCHA_ISSUE_URL',
+        'fallback_endpoint'     => 'WORDYEAH_CAPTCHA_FALLBACK_ENDPOINT',
+        'wordyeah_verify_url'   => 'WORDYEAH_CAPTCHA_VERIFY_URL',
+        'turnstile_sitekey'     => 'WORDYEAH_TURNSTILE_SITEKEY',
+        'turnstile_secret'      => 'WORDYEAH_TURNSTILE_SECRET',
+        'antispam_enabled'      => 'WORDYEAH_ANTISPAM_ENABLED',
+        'antispam_endpoint'     => 'WORDYEAH_ANTISPAM_ENDPOINT',
+        'antispam_api_key'      => 'WORDYEAH_ANTISPAM_API_KEY',
+        'antispam_privacy_mode' => 'WORDYEAH_ANTISPAM_PRIVACY_MODE',
+    ];
 
     /**
      * @return array<string, mixed>
@@ -35,30 +53,30 @@ final class Options
     public static function defaults(): array
     {
         return [
-            'mode'                  => self::MODE_WORDYEAH,
-            'wordyeah_sitekey'      => '',
-            'wordyeah_secret'       => '',
-            'wordyeah_widget_url'   => self::DEFAULT_WIDGET_URL,
-            'wordyeah_issue_url'    => self::DEFAULT_ISSUE_URL,
-            'fallback_endpoint'     => '',
-            'wordyeah_verify_url'   => self::DEFAULT_VERIFY_URL,
-            'turnstile_sitekey'     => '',
-            'turnstile_secret'      => '',
-            'dual_timeout_ms'       => 3500,
-            'fail_open_login'       => true,
-            'enable_login'          => true,
-            'enable_register'       => true,
-            'enable_lostpassword'   => true,
-            'enable_comments'       => true,
-            'comments_skip_admins'  => true,
-            'comments_degrade_hold' => true,
-            'enable_woocommerce'    => true,
-            'enable_cf7'            => true,
-            'enable_wpforms'        => true,
-            'enable_l1_honeypot'    => true,
-            'enable_l1_timing'      => true,
-            'l1_min_submit_ms'      => 800,
-            'brand_label'           => '无言验证',
+            'mode'                      => self::MODE_WORDYEAH,
+            'wordyeah_sitekey'          => '',
+            'wordyeah_secret'           => '',
+            'wordyeah_widget_url'       => self::DEFAULT_WIDGET_URL,
+            'wordyeah_issue_url'        => self::DEFAULT_ISSUE_URL,
+            'fallback_endpoint'         => '',
+            'wordyeah_verify_url'       => self::DEFAULT_VERIFY_URL,
+            'turnstile_sitekey'         => '',
+            'turnstile_secret'          => '',
+            'dual_timeout_ms'           => 3500,
+            'fail_open_login'           => true,
+            'enable_login'              => true,
+            'enable_register'           => true,
+            'enable_lostpassword'       => true,
+            'enable_comments'           => true,
+            'comments_skip_admins'      => true,
+            'comments_degrade_hold'     => true,
+            'enable_woocommerce'        => true,
+            'enable_cf7'                => true,
+            'enable_wpforms'            => true,
+            'enable_l1_honeypot'        => true,
+            'enable_l1_timing'          => true,
+            'l1_min_submit_ms'          => 800,
+            'brand_label'               => '无言验证',
             'accent_color'              => '',
             'border_radius'             => '',
             'local_fallback_js'         => true,
@@ -67,6 +85,7 @@ final class Options
             'antispam_api_key'          => '',
             'antispam_privacy_mode'     => self::PRIVACY_L0,
             'antispam_action_on_review' => self::REVIEW_HOLD,
+            'keep_data_on_uninstall'    => false,
         ];
     }
 
@@ -91,6 +110,35 @@ final class Options
     }
 
     /**
+     * Return true when the emergency wp-config.php escape hatch constant is enabled.
+     */
+    public static function isBypassed(): bool
+    {
+        return defined('WORDYEAH_CAPTCHA_BYPASS') && self::toBool(constant('WORDYEAH_CAPTCHA_BYPASS'));
+    }
+
+    /**
+     * Return the wp-config.php constant name currently overriding the given option key, or null.
+     */
+    public static function getOverridingConstant(string $key): ?string
+    {
+        if (!isset(self::CONSTANT_MAP[$key])) {
+            return null;
+        }
+
+        $constName = self::CONSTANT_MAP[$key];
+        if (!defined($constName)) {
+            return null;
+        }
+
+        if ($key === 'antispam_enabled') {
+            return $constName;
+        }
+
+        return trim((string) constant($constName)) !== '' ? $constName : null;
+    }
+
+    /**
      * Read merged settings with wp-config constant overrides applied.
      *
      * @return array<string, mixed>
@@ -104,32 +152,18 @@ final class Options
 
         $merged = array_merge(self::defaults(), $saved);
 
-        $constantMap = [
-            'mode'                => 'WORDYEAH_CAPTCHA_MODE',
-            'wordyeah_sitekey'    => 'WORDYEAH_CAPTCHA_SITEKEY',
-            'wordyeah_secret'     => 'WORDYEAH_CAPTCHA_SECRET',
-            'wordyeah_widget_url' => 'WORDYEAH_CAPTCHA_WIDGET_URL',
-            'wordyeah_issue_url'  => 'WORDYEAH_CAPTCHA_ISSUE_URL',
-            'fallback_endpoint'   => 'WORDYEAH_CAPTCHA_FALLBACK_ENDPOINT',
-            'wordyeah_verify_url' => 'WORDYEAH_CAPTCHA_VERIFY_URL',
-            'turnstile_sitekey'     => 'WORDYEAH_TURNSTILE_SITEKEY',
-            'turnstile_secret'      => 'WORDYEAH_TURNSTILE_SECRET',
-            'antispam_endpoint'     => 'WORDYEAH_ANTISPAM_ENDPOINT',
-            'antispam_api_key'      => 'WORDYEAH_ANTISPAM_API_KEY',
-            'antispam_privacy_mode' => 'WORDYEAH_ANTISPAM_PRIVACY_MODE',
-        ];
-
-        foreach ($constantMap as $key => $constName) {
-            if (defined($constName)) {
-                $val = trim((string) constant($constName));
-                if ($val !== '') {
-                    $merged[$key] = $key === 'mode' ? self::normalizeMode($val) : $val;
-                }
+        foreach (self::CONSTANT_MAP as $key => $constName) {
+            if (!defined($constName)) {
+                continue;
             }
-        }
-
-        if (defined('WORDYEAH_ANTISPAM_ENABLED')) {
-            $merged['antispam_enabled'] = self::toBool(constant('WORDYEAH_ANTISPAM_ENABLED'));
+            if ($key === 'antispam_enabled') {
+                $merged[$key] = self::toBool(constant($constName));
+                continue;
+            }
+            $val = trim((string) constant($constName));
+            if ($val !== '') {
+                $merged[$key] = $key === 'mode' ? self::normalizeMode($val) : $val;
+            }
         }
 
         $merged['mode']                      = self::normalizeMode((string) $merged['mode']);
@@ -137,6 +171,105 @@ final class Options
         $merged['antispam_action_on_review'] = self::normalizeReviewAction((string) $merged['antispam_action_on_review']);
 
         return $merged;
+    }
+
+    /**
+     * Return true when WordYeah engine has both sitekey, secret, and verify URL configured.
+     *
+     * @param array<string, mixed>|null $settings
+     */
+    public function isWordYeahConfigured(?array $settings = null): bool
+    {
+        $s = $settings !== null ? $settings : $this->all();
+        return trim((string) ($s['wordyeah_sitekey'] ?? '')) !== ''
+            && trim((string) ($s['wordyeah_secret'] ?? '')) !== ''
+            && trim((string) ($s['wordyeah_verify_url'] ?? '')) !== '';
+    }
+
+    /**
+     * Return true when Cloudflare Turnstile has both sitekey and secret configured.
+     *
+     * @param array<string, mixed>|null $settings
+     */
+    public function isTurnstileConfigured(?array $settings = null): bool
+    {
+        $s = $settings !== null ? $settings : $this->all();
+        return trim((string) ($s['turnstile_sitekey'] ?? '')) !== ''
+            && trim((string) ($s['turnstile_secret'] ?? '')) !== '';
+    }
+
+    /**
+     * Return true when the currently active captcha engine is fully configured and safe to enforce.
+     *
+     * @param array<string, mixed>|null $settings
+     */
+    public function isConfigured(?array $settings = null): bool
+    {
+        $s    = $settings !== null ? $settings : $this->all();
+        $mode = self::normalizeMode((string) ($s['mode'] ?? self::MODE_WORDYEAH));
+
+        if ($mode === self::MODE_WORDYEAH) {
+            return $this->isWordYeahConfigured($s);
+        }
+        if ($mode === self::MODE_TURNSTILE) {
+            return $this->isTurnstileConfigured($s);
+        }
+
+        return $this->isWordYeahConfigured($s) || $this->isTurnstileConfigured($s);
+    }
+
+    /**
+     * Return form slugs currently actively enforced by this plugin (used for mutual coexistence).
+     *
+     * @param array<string, mixed>|null $settings
+     * @return array<int, string>
+     */
+    public function getActiveForms(?array $settings = null): array
+    {
+        $s = $settings !== null ? $settings : $this->all();
+        if (!$this->isConfigured($s)) {
+            return [];
+        }
+
+        $bypassed = self::isBypassed();
+        $forms    = [];
+
+        if (!$bypassed) {
+            if (!empty($s['enable_login'])) {
+                $forms[] = 'login';
+            }
+            if (!empty($s['enable_register'])) {
+                $forms[] = 'register';
+            }
+            if (!empty($s['enable_lostpassword'])) {
+                $forms[] = 'lostpassword';
+            }
+        }
+
+        if (!empty($s['enable_comments'])) {
+            $forms[] = 'comment';
+        }
+
+        if (!empty($s['enable_woocommerce']) && class_exists('WooCommerce')) {
+            if (!$bypassed) {
+                $forms[] = 'woocommerce_login';
+                $forms[] = 'woocommerce_register';
+                if (!empty($s['enable_lostpassword'])) {
+                    $forms[] = 'woocommerce_lostpassword';
+                }
+            }
+            $forms[] = 'woocommerce_checkout';
+        }
+
+        if (!empty($s['enable_cf7']) && (defined('WPCF7_VERSION') || class_exists('WPCF7_ContactForm'))) {
+            $forms[] = 'cf7';
+        }
+
+        if (!empty($s['enable_wpforms']) && (function_exists('wpforms') || defined('WPFORMS_VERSION'))) {
+            $forms[] = 'wpforms';
+        }
+
+        return $forms;
     }
 
     /**
@@ -261,7 +394,8 @@ final class Options
             'fail_open_login', 'enable_login', 'enable_register', 'enable_lostpassword',
             'enable_comments', 'comments_skip_admins', 'comments_degrade_hold',
             'enable_woocommerce', 'enable_cf7', 'enable_wpforms',
-            'enable_l1_honeypot', 'enable_l1_timing', 'local_fallback_js', 'antispam_enabled',
+            'enable_l1_honeypot', 'enable_l1_timing', 'local_fallback_js',
+            'antispam_enabled', 'keep_data_on_uninstall',
         ];
         foreach ($boolKeys as $key) {
             if (array_key_exists($key, $input)) {

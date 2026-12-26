@@ -10,7 +10,7 @@ use WordYeah\Captcha\Verifier;
 use WordYeah\Captcha\WidgetRenderer;
 
 /**
- * WPForms integration. Silently no-ops when WPForms is inactive.
+ * WPForms integration. Silently no-ops when WPForms is inactive or captcha keys are unconfigured.
  */
 final class WPForms
 {
@@ -55,6 +55,11 @@ final class WPForms
      */
     public function renderWidget($formData = []): void
     {
+        if (!$this->options->isConfigured()) {
+            echo $this->renderer->renderAdminUnconfiguredNotice();
+            return;
+        }
+
         $formId = (is_array($formData) && isset($formData['id']) && is_scalar($formData['id']))
             ? (string) $formData['id']
             : '0';
@@ -64,7 +69,7 @@ final class WPForms
     }
 
     /**
-     * Validate WPForms submission (fail-closed).
+     * Validate WPForms submission (fail-closed when configured).
      *
      * @param mixed                     $fields
      * @param mixed                     $entry
@@ -73,6 +78,10 @@ final class WPForms
      */
     public function validateSubmission($fields = [], $entry = [], $formData = [], ?array $postData = null, ?string $remoteIp = null): bool
     {
+        if (!$this->options->isConfigured()) {
+            return true;
+        }
+
         $post    = $postData !== null ? $postData : $_POST;
         $formId  = (is_array($formData) && isset($formData['id'])) ? (int) $formData['id'] : 0;
         $context = [
@@ -82,7 +91,7 @@ final class WPForms
         $gate = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
         if (!$gate['passed']) {
-            $this->attachError($formId, '人机校验未通过，请刷新页面后重试。');
+            $this->attachError($formId, __('人机校验未通过，请刷新页面后重试。', 'wordyeah-captcha'));
             return false;
         }
 
@@ -95,7 +104,7 @@ final class WPForms
         if (!$outcome['allowed']) {
             $msg = isset($outcome['error']) && is_wp_error($outcome['error'])
                 ? $outcome['error']->get_error_message()
-                : '请完成人机验证后再提交表单。';
+                : __('请完成人机验证后再提交表单。', 'wordyeah-captcha');
             $this->attachError($formId, $msg);
             return false;
         }

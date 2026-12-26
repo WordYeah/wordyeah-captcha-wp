@@ -12,8 +12,8 @@ use WordYeah\Captcha\WidgetRenderer;
 /**
  * WordPress native comments integration.
  *
- * Skips logged-in manage_options admins when configured, and degrades cleanly
- * to pending/hold on upstream timeout so visitor comment text is never lost.
+ * Skips logged-in manage_options admins when configured, fails open safely when
+ * keys are not configured, and degrades cleanly to pending/hold on upstream timeout.
  */
 final class Comments
 {
@@ -62,6 +62,10 @@ final class Comments
         if ($this->shouldSkipCurrentUser()) {
             return;
         }
+        if (!$this->options->isConfigured()) {
+            echo $this->renderer->renderAdminUnconfiguredNotice();
+            return;
+        }
 
         echo $this->renderer->render(self::ACTION_COMMENT, self::ACTION_COMMENT);
     }
@@ -82,7 +86,7 @@ final class Comments
             return $commentData;
         }
 
-        if ($this->shouldSkipCurrentUser()) {
+        if (!$this->options->isConfigured() || $this->shouldSkipCurrentUser()) {
             return $commentData;
         }
 
@@ -120,7 +124,7 @@ final class Comments
         $gate    = $this->verifier->evaluateL1Gate($this->l1Guard, $post, $context);
 
         if (!$gate['passed']) {
-            $this->rejectComment('人机校验未通过，请返回页面重新提交评论。', 'wordyeah_l1_blocked', $isRest);
+            $this->rejectComment(__('人机校验未通过，请返回页面重新提交评论。', 'wordyeah-captcha'), 'wordyeah_l1_blocked', $isRest);
             return $commentData;
         }
 
@@ -138,7 +142,7 @@ final class Comments
                     : 'wordyeah_captcha_agent_denied';
                 $this->rejectComment($outcome['error']->get_error_message(), $code, $isRest);
             } else {
-                $this->rejectComment('请完成人机验证后再发表评论。', 'wordyeah_captcha_failed', $isRest);
+                $this->rejectComment(__('请完成人机验证后再发表评论。', 'wordyeah-captcha'), 'wordyeah_captcha_failed', $isRest);
             }
             return $commentData;
         }
@@ -213,7 +217,7 @@ final class Comments
         if (function_exists('wp_die')) {
             wp_die(
                 $message,
-                '评论校验失败',
+                __('评论校验失败', 'wordyeah-captcha'),
                 [
                     'response'  => 403,
                     'back_link' => true,

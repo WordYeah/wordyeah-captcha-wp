@@ -128,7 +128,11 @@ function wp_salt(string $scheme = 'auth'): string { return 'unit-test-salt-' . $
 function wp_json_encode($data) { return json_encode($data); }
 function esc_attr(string $v): string { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }
 function esc_html(string $v): string { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }
+function esc_url(string $v): string { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }
 function esc_url_raw(string $v): string { return filter_var($v, FILTER_SANITIZE_URL) ?: ''; }
+function __(string $text, string $domain = 'default'): string { return $text; }
+function esc_html__(string $text, string $domain = 'default'): string { return esc_html($text); }
+function esc_attr__(string $text, string $domain = 'default'): string { return esc_attr($text); }
 function home_url(string $path = ''): string { return 'https://site.example' . $path; }
 function admin_url(string $path = ''): string { return 'https://site.example/wp-admin/' . ltrim($path, '/'); }
 function wp_create_nonce(string $action = ''): string { return 'test-nonce-' . $action; }
@@ -299,8 +303,10 @@ assertTrue($stats['has_data'] === true && $stats['totals']['verified'] === 2 && 
 echo "2. Verifier\n";
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_abc',
     'wordyeah_secret'     => 'wy_secret_abc',
     'wordyeah_verify_url' => 'https://verify.example/_challenge/verify',
+    'turnstile_sitekey'   => 'ts_site_xyz',
     'turnstile_secret'    => 'ts_secret_xyz',
 ]);
 $verifier = new Verifier($opts);
@@ -331,6 +337,7 @@ assertTrue($resClosed['allowed'] === false && $resClosed['result'] === Verifier:
 // Turnstile & Dual modes
 resetEnv([
     'mode'                => Options::MODE_TURNSTILE,
+    'turnstile_sitekey'   => 'ts_site_xyz',
     'turnstile_secret'    => 'ts_secret_xyz',
 ]);
 $GLOBALS['wy_test_http'] = static function (string $m, string $url) {
@@ -343,8 +350,10 @@ assertTrue($tsRes['allowed'] === true && $tsRes['provider'] === Options::MODE_TU
 
 resetEnv([
     'mode'                => Options::MODE_DUAL,
+    'wordyeah_sitekey'    => 'wy_site_abc',
     'wordyeah_secret'     => 'wy_secret_abc',
     'wordyeah_verify_url' => 'https://verify.example/_challenge/verify',
+    'turnstile_sitekey'   => 'ts_site_xyz',
     'turnstile_secret'    => 'ts_secret_xyz',
 ]);
 $GLOBALS['wy_test_http'] = static function () {
@@ -382,8 +391,8 @@ $defaults = Options::defaults();
 assertTrue(
     strpos((string) $defaults['wordyeah_widget_url'], 'https://captcha.wenpai.net/v1/public/widget.js') === 0
     && strpos((string) $defaults['wordyeah_issue_url'], 'https://captcha.wenpai.net/v1/public/challenge/issue') === 0
-    && strpos((string) $defaults['wordyeah_verify_url'], 'https://captcha.wenpai.net/v1/public/challenge/verify') === 0,
-    'Default WordYeah endpoints point to live ICP-filed captcha.wenpai.net node'
+    && (string) $defaults['wordyeah_verify_url'] === 'https://captcha.wenpai.net/v1/siteverify',
+    'Default WordYeah endpoints point to live ICP-filed captcha.wenpai.net node with /v1/siteverify'
 );
 
 // ---------------------------------------------------------------------------
@@ -417,6 +426,7 @@ assertTrue(strpos($html, 'SUPER_SECRET_WY_999') === false && strpos($html, 'SUPE
 echo "5. Integrations (CoreAuth, Comments, WooCommerce, CF7, WPForms)\n";
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_abc',
     'wordyeah_secret'     => 'wy_secret_abc',
     'wordyeah_verify_url' => 'https://verify.example/_challenge/verify',
 ]);
@@ -521,6 +531,7 @@ assertTrue(
 // 6b. Server-side 3s timeout + dual-node verify failover (transport error & 5xx)
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_v02',
     'wordyeah_secret'     => 'wy_secret_v02',
     'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
 ]);
@@ -545,6 +556,7 @@ assertTrue(
 
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_v02',
     'wordyeah_secret'     => 'wy_secret_v02',
     'wordyeah_verify_url' => 'https://captcha.wuyan.org/v1/siteverify',
 ]);
@@ -566,6 +578,7 @@ assertTrue(
 // 6c. Transient circuit breaker: 3 consecutive failures -> 60s open circuit -> Fail-Open L1
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_v02',
     'wordyeah_secret'     => 'wy_secret_v02',
     'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
 ]);
@@ -757,6 +770,7 @@ assertTrue(
 // 7c. X-WordYeah-Agent-Pass passthrough without form captcha token
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_v021',
     'wordyeah_secret'     => 'wy_secret_v021',
     'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
 ]);
@@ -807,8 +821,10 @@ assertTrue(
 // 7d. RFC 9421 Signature + Signature-Input + Signature-Agent passthrough & CRLF injection defense
 resetEnv([
     'mode'                => Options::MODE_DUAL,
+    'wordyeah_sitekey'    => 'wy_site_v021',
     'wordyeah_secret'     => 'wy_secret_v021',
     'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
+    'turnstile_sitekey'   => 'ts_site_v021',
     'turnstile_secret'    => 'ts_secret_v021',
 ]);
 
@@ -860,6 +876,7 @@ assertTrue(
 // 7e. wordyeah_captcha_allow_verified_agent filter blocks verified_agent and returns explicit WP_Error
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_v021',
     'wordyeah_secret'     => 'wy_secret_v021',
     'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
 ]);
@@ -927,6 +944,7 @@ echo "8. P0 / P1 / P2 Regression Suite\n";
 // 8a. P0-7: Missing/empty token fails CLOSED when circuit breaker is closed, even with failOpen=true
 resetEnv([
     'mode'                  => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'      => 'wy_site_p07',
     'wordyeah_secret'       => 'wy_secret_p07',
     'wordyeah_verify_url'   => 'https://captcha.wenpai.net/v1/siteverify',
     'fail_open_login'       => true,
@@ -982,6 +1000,7 @@ assertTrue(
 // 8b. P0-8: WooCommerce login double-verify guard & WooCommerce lost-password widget
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_p08',
     'wordyeah_secret'     => 'wy_secret_p08',
     'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
 ]);
@@ -1054,7 +1073,7 @@ assertTrue(
     'P0-8: WooCommerce::register() hooks woocommerce_lostpassword_form'
 );
 
-// 8c. P1-1: Admin diagnostics uses safe DOM nodes (no innerHTML XSS)
+// 8c. P1-1: Admin diagnostics has zero inline scripts/styles and external admin.js uses safe DOM nodes
 resetEnv();
 $settingsPage = new SettingsPage($opts, $verifier);
 $diagRef      = new ReflectionMethod($settingsPage, 'renderDiagnosticsTab');
@@ -1062,11 +1081,15 @@ $diagRef->setAccessible(true);
 ob_start();
 $diagRef->invoke($settingsPage);
 $diagHtml = (string) ob_get_clean();
+$adminJs  = (string) file_get_contents(dirname(__DIR__) . '/assets/admin.js');
 assertTrue(
-    strpos($diagHtml, 'out.innerHTML') === false
-    && strpos($diagHtml, 'document.createElement') !== false
-    && strpos($diagHtml, 'textContent') !== false,
-    'P1-1: Admin diagnostics renders check rows via createElement + textContent without innerHTML'
+    strpos($diagHtml, '<script') === false
+    && strpos($diagHtml, 'style="background:') === false
+    && strpos($adminJs, 'innerHTML') === false
+    && strpos($adminJs, 'window.confirm') === false
+    && strpos($adminJs, 'document.createElement') !== false
+    && strpos($adminJs, 'textContent') !== false,
+    'P1-1: Admin diagnostics is CSP-safe (zero inline script/style) and assets/admin.js uses createElement + textContent without innerHTML/window.confirm'
 );
 
 // 8d. P1-2: HealthCheck uses POST JSON for /issue and catches invalid secret on HTTP 200
@@ -1143,6 +1166,7 @@ assertTrue(
 // 8f. P1-4: Comments exempts Editors on wp-admin AJAX replyto-comment (but not unauthenticated spoofers)
 resetEnv([
     'mode'                 => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'     => 'wy_site_p14',
     'wordyeah_secret'      => 'wy_secret_p14',
     'wordyeah_verify_url'  => 'https://captcha.wenpai.net/v1/siteverify',
     'comments_skip_admins' => true,
@@ -1166,6 +1190,7 @@ assertTrue(
 // 8g. P1-5: Strict-types null safety & Application Password bypass
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_p15',
     'wordyeah_secret'     => 'wy_secret_p15',
     'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
 ]);
@@ -1208,6 +1233,7 @@ assertTrue(
 // 8h. P2: Server replay reason mapping, CF7 backreference safety + non-empty invalidation target, Multisite uninstall
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_p2',
     'wordyeah_secret'     => 'wy_secret_p2',
     'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
     'brand_label'         => '$100 $0 \\1 Brand',
@@ -1289,6 +1315,7 @@ assertTrue(
 // Placed at the end because PHP constants cannot be undefined in the same process.
 resetEnv([
     'mode'                => Options::MODE_WORDYEAH,
+    'wordyeah_sitekey'    => 'wy_site_rest',
     'wordyeah_secret'     => 'wy_secret_rest',
     'wordyeah_verify_url' => 'https://captcha.wenpai.net/v1/siteverify',
 ]);
@@ -1314,8 +1341,11 @@ assertTrue(
 // Verify WP_CLI independently in an isolated PHP process (where REST_REQUEST is not defined)
 $wpCliCmd = escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg(
     'define("WP_CLI", true);'
+    . 'define("WORDYEAH_CAPTCHA_SITEKEY", "wy_site_cli");'
+    . 'define("WORDYEAH_CAPTCHA_SECRET", "wy_sec_cli");'
     . 'class WP_Error {}'
     . 'function is_wp_error($x) { return $x instanceof WP_Error; }'
+    . 'function __($t, $d = "") { return $t; }'
     . 'require ' . var_export(dirname(__DIR__) . '/src/Stats.php', true) . ';'
     . 'require ' . var_export(dirname(__DIR__) . '/src/Options.php', true) . ';'
     . 'require ' . var_export(dirname(__DIR__) . '/src/L1Guard.php', true) . ';'
@@ -1348,6 +1378,19 @@ exec($asCmd, $asLines, $asCode);
 assertTrue(
     $asCode === 0,
     'Phase 2-C standalone test-antispam.php suite passes cleanly'
+);
+
+// ---------------------------------------------------------------------------
+// 10. P0 / P1 Security, Anti-Lockout, Updater & Hygiene Remediation Suite
+// ---------------------------------------------------------------------------
+echo "10. P0 / P1 Remediation Suite\n";
+$remCmd   = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/test-p0-remediation.php');
+$remCode  = 0;
+$remLines = [];
+exec($remCmd, $remLines, $remCode);
+assertTrue(
+    $remCode === 0,
+    'Standalone test-p0-remediation.php suite passes cleanly'
 );
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

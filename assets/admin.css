@@ -1,6 +1,6 @@
 /* WordYeah Captcha WP Admin Console (WenPai 400-Weight Paper & Ink Design System) */
 
-[hidden] {
+.wy-admin-wrap [hidden] {
     display: none !important;
 }
 
@@ -40,10 +40,19 @@ body.wy-preview-body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* Strict 400 font-weight across all headings, labels, controls, and tables */
+/* Clean 400 font-weight across admin typography and controls without overriding code/badges */
+.wy-admin-wrap,
+.wy-admin-wrap h1,
+.wy-admin-wrap h2,
+.wy-admin-wrap label,
+.wy-admin-wrap button,
+.wy-admin-wrap th,
+.wy-admin-wrap td {
+    font-weight: 400;
+}
+
 .wy-admin-wrap,
 .wy-admin-wrap * {
-    font-weight: 400 !important;
     box-sizing: border-box;
 }
 
@@ -676,6 +685,18 @@ body.wy-preview-body {
     display: inline-block;
 }
 
+.wy-legend-verified {
+    background: #3858e9;
+}
+
+.wy-legend-blocked {
+    background: #5c6170;
+}
+
+.wy-legend-degraded {
+    background: #c5c8d4;
+}
+
 .wy-chart-svg {
     display: block;
     width: 100%;
@@ -799,6 +820,175 @@ body.wy-preview-body {
     display: inline-flex;
     align-items: center;
     gap: 14px;
+}
+
+/* Status notices, constant-lock badges, inline confirmations, and Comments Anti-Spam badge */
+.wy-notice {
+    margin: 0 0 16px;
+    padding: 11px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--wy-line);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.wy-notice.is-info {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1e40af;
+}
+
+.wy-notice.is-warn {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.wy-section-link {
+    font-size: 12.5px;
+    color: var(--wy-accent);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.wy-section-link:hover {
+    text-decoration: underline;
+}
+
+.wy-lock-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 11px;
+    line-height: 1.45;
+    vertical-align: middle;
+}
+
+.wy-field input:disabled,
+.wy-field select:disabled {
+    background: var(--wy-panel-soft);
+    color: var(--wy-muted);
+    cursor: not-allowed;
+}
+
+.wy-segmented-item.is-locked,
+.wy-toggle-row.is-locked .wy-switch {
+    opacity: 0.72;
+    cursor: not-allowed;
+}
+
+.wy-inline-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 12.5px;
+}
+
+.wy-inline-confirm-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wy-btn-danger {
+    background: var(--wy-err);
+    border: 1px solid var(--wy-err);
+    color: #ffffff;
+}
+
+.wy-btn-danger:hover {
+    background: #991b1b;
+    border-color: #991b1b;
+    color: #ffffff;
+}
+
+.wy-inline-status {
+    margin: 0 0 10px;
+    font-size: 12.5px;
+    color: var(--wy-muted);
+}
+
+.wy-inline-status:empty {
+    display: none;
+}
+
+.wy-inline-status.is-err {
+    color: var(--wy-err);
+}
+
+.wy-cb-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.wy-cb-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--wy-line);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.wy-cb-pill.is-closed {
+    background: var(--wy-ok-soft);
+    border-color: var(--wy-ok-line);
+    color: var(--wy-ok);
+}
+
+.wy-cb-pill.is-open {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.wy-summary-val.is-empty {
+    color: var(--wy-quiet);
+}
+
+/* WordPress Comments Admin list Anti-Spam badge */
+.wy-antispam-note {
+    margin: 6px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #5c6170;
+}
+
+.wy-antispam-badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    border: 1px solid transparent;
+}
+
+.wy-antispam-badge.is-spam {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+.wy-antispam-badge.is-review {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
 }
 
 @media (max-width: 960px) {
