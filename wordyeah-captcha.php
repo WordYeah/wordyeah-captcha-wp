@@ -53,3 +53,13 @@ add_action('init', static function (): void {
 add_action('plugins_loaded', static function (): void {
     \WordYeah\Captcha\Plugin::instance()->boot();
 });
+
+// Bisheng Open Plugin Editable Contract v1.0 (zero lock-in; lazy path registration only).
+if ( function_exists( 'add_filter' ) ) {
+	add_filter( 'bisheng_plugin_manifests', static function ( $manifests ) {
+		if ( is_array( $manifests ) ) {
+			$manifests['wordyeah-captcha'] = __DIR__ . '/bisheng.json';
+		}
+		return $manifests;
+	} );
+}
